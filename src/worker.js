@@ -157,10 +157,40 @@ async function updateRecord(request, env, table, cfg, url) {
   return json({ success: true });
 }
 
+// Kiểm tra trước khi xóa: chỉ cho xóa khi bản ghi KHÔNG còn liên kết với dữ liệu khác
+// (tránh mất lịch sử báo giá / đơn hàng / hóa đơn / thù lao). Thông báo viết tiếng Anh để lớp dịch EN/VI tự dịch.
+async function deleteBlockReason(env, table, id) {
+  const count = async (sql) => (await env.DB.prepare(sql).bind(id).first()).n;
+  if (table === "clients") {
+    const q = await count("SELECT COUNT(*) AS n FROM quotations WHERE client_id = ? AND COALESCE(is_direct,0) = 0");
+    const o = await count("SELECT COUNT(*) AS n FROM orders WHERE client_id = ?");
+    const i = await count("SELECT COUNT(*) AS n FROM invoices WHERE client_id = ?");
+    if (q + o + i > 0) {
+      return `Cannot delete: this client still has ${q} quote(s), ${o} job(s), ${i} invoice(s). ` +
+             `Delete the unused quotes first, or set Client Status to Inactive to keep the history.`;
+    }
+  }
+  if (table === "quotations") {
+    const o = await count("SELECT COUNT(*) AS n FROM orders WHERE quotation_id = ?");
+    if (o > 0) return "Cannot delete: this quote has already been approved into a Job.";
+  }
+  return null;
+}
+
 async function deleteRecord(request, env, table, cfg, url) {
   const id = url.searchParams.get("id");
   if (!id) return json({ error: "Thiếu id để xóa" }, 400);
-  await env.DB.prepare(`DELETE FROM ${table} WHERE ${cfg.pk} = ?`).bind(id).run();
+  const reason = await deleteBlockReason(env, table, id);
+  if (reason) return json({ error: reason }, 400);
+  try {
+    await env.DB.prepare(`DELETE FROM ${table} WHERE ${cfg.pk} = ?`).bind(id).run();
+  } catch (e) {
+    // Lớp bảo vệ cuối của database: còn dữ liệu liên kết -> không cho xóa
+    if (String(e.message).includes("FOREIGN KEY")) {
+      return json({ error: "Cannot delete: this record is still linked to other data." }, 400);
+    }
+    throw e;
+  }
   return json({ success: true });
 }
 
