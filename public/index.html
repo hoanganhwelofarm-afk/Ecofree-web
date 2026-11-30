@@ -71,6 +71,8 @@
     font-size:13px; cursor:pointer; color:var(--text);
   }
   button.ghost:hover{ background:var(--accent-soft); border-color:var(--accent);}
+  button.ghost.danger{ color:var(--danger);}
+  button.ghost.danger:hover{ background:var(--danger-soft); border-color:var(--danger);}
   table{ width:100%; border-collapse:collapse; font-size:13.5px;}
   th{ text-align:left; color:var(--text-soft); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:0.03em; padding:8px 10px; border-bottom:1px solid var(--border);}
   td{ padding:10px; border-bottom:1px solid var(--border); vertical-align:middle;}
@@ -143,13 +145,15 @@ const I18N_VI = {
 
   // --- Chung ---
   "Loading…": "Đang tải…", "Search…": "Tìm kiếm…", "Something went wrong": "Đã có lỗi xảy ra",
-  "Save": "Lưu", "Update": "Cập nhật", "Cancel": "Hủy", "Edit": "Sửa", "Approve": "Duyệt", "Pay": "Chi trả",
+  "Save": "Lưu", "Update": "Cập nhật", "Cancel": "Hủy", "Edit": "Sửa", "Delete": "Xóa",
+  "Cannot delete: this quote has already been approved into a Job.": "Không thể xóa: báo giá này đã được duyệt thành Đơn hàng.",
+  "Cannot delete: this record is still linked to other data.": "Không thể xóa: dữ liệu này vẫn đang liên kết với dữ liệu khác.", "Approve": "Duyệt", "Pay": "Chi trả",
   "Calculate": "Tính toán", "Mark Complete": "Đánh dấu hoàn thành", "Mark as Paid": "Đánh dấu đã thanh toán",
   "Yes": "Có", "Total": "Tổng", "Amount": "Số tiền", "Type": "Loại", "Status": "Trạng thái", "Note": "Ghi chú",
   "Notes": "Ghi chú", "Notes:": "Ghi chú:", "Name": "Họ tên", "Role": "Vai trò", "Email": "Email", "Phone": "Điện thoại",
   "Phone Number": "Số điện thoại", "Address": "Địa chỉ", "From": "Từ ngày", "To": "Đến ngày", "Period": "Kỳ",
   "Created": "Ngày tạo", "Date Created": "Ngày tạo", "Created Date": "Ngày tạo", "Code": "Mã", "Current": "Đang áp dụng",
-  "Active": "Đang làm", "Inactive": "Đã nghỉ", "Active only": "Chỉ đang hoạt động",
+  "Active": "Đang hoạt động", "Inactive": "Ngừng hoạt động", "Active only": "Chỉ đang hoạt động",
   // Gợi ý trong ô tìm kiếm / ô nhập
   "Search by company, contact, email…": "Tìm theo công ty, người liên hệ, email…",
   "Search by invoice code, client…": "Tìm theo mã hóa đơn, khách hàng…",
@@ -198,12 +202,12 @@ const I18N_VI = {
   "Add New Client": "Thêm khách hàng mới", "Client List": "Danh sách khách hàng",
   "Company / Contractor Name": "Tên công ty / nhà thầu", "Company / Contractor Name *": "Tên công ty / nhà thầu *",
   "Contact Person": "Người liên hệ", "Contact": "Người liên hệ", "Company": "Công ty", "Client": "Khách hàng", "Client *": "Khách hàng *",
-  "Accountant Email (for invoices, if different)": "Email kế toán (nhận hóa đơn, nếu khác)",
   "Accountant Email": "Email kế toán", "Address (shown on Invoice)": "Địa chỉ (hiện trên hóa đơn)",
   "Service Type": "Loại dịch vụ", "Service": "Dịch vụ", "Client Status": "Tình trạng hợp tác",
   "Default Payment Terms (days)": "Thời hạn thanh toán mặc định (ngày)", "Payment Terms (days)": "Thời hạn thanh toán (ngày)",
   "Terms": "Thời hạn", "Transfer Fee (Default)": "Phí chuyển tiền (mặc định)", "Transfer Fee": "Phí chuyển tiền",
   "Default Fee": "Phí mặc định", "Fee": "Phí",
+  "Client deleted.": "Đã xóa khách hàng.", "Quote deleted.": "Đã xóa báo giá.",
   "Client updated.": "Đã cập nhật khách hàng.", "Client added.": "Đã thêm khách hàng.",
   "No clients yet.": "Chưa có khách hàng nào.", "No clients match your filter.": "Không có khách hàng phù hợp bộ lọc.",
 
@@ -326,7 +330,11 @@ const I18N_VI_PATTERNS = [
   [/^Edit Invoice: (.+)$/, "Sửa hóa đơn: $1"], [/^Job Details: (.+)$/, "Chi tiết đơn hàng: $1"],
   [/^Job created: (.*)$/, "Đã tạo đơn hàng: $1"], [/^Job #(\d+)(.*)$/, "Đơn hàng #$1$2"],
   [/^Claimed #(\d+)$/, "Đã chốt đợt #$1"], [/^Invoice #(\d+) created$/, "Đã tạo hóa đơn #$1"],
-  [/^(\d+) days$/, "$1 ngày"], [/^Invoice Preview — (.+)$/, "Xem trước hóa đơn — $1"],
+  [/^(\d+) days$/, "$1 ngày"], [/^Acct: (.+)$/, "Kế toán: $1"],
+  [/^Delete client "(.*)"\? This cannot be undone\.$/, 'Xóa khách hàng "$1"? Thao tác này không thể hoàn tác.'],
+  [/^Delete quote "(.*)"\? This cannot be undone\.$/, 'Xóa báo giá "$1"? Thao tác này không thể hoàn tác.'],
+  [/^Cannot delete: this client still has (\d+) quote\(s\), (\d+) job\(s\), (\d+) invoice\(s\)\. Delete the unused quotes first, or set Client Status to Inactive to keep the history\.$/,
+    "Không thể xóa: khách hàng này còn $1 báo giá, $2 đơn hàng, $3 hóa đơn. Hãy xóa các báo giá không dùng trước, hoặc đổi Tình trạng hợp tác sang Ngừng hợp tác để giữ lịch sử."], [/^Invoice Preview — (.+)$/, "Xem trước hóa đơn — $1"],
   [/^💰 Net Cash Flow \((.+)\)$/, "💰 Dòng tiền ròng ($1)"],
   [/^Draft invoice (.+) auto-created — go to the Invoices tab to finish it\.$/, "Đã tự tạo hóa đơn nháp $1 — vào tab Hóa đơn để hoàn tất."],
   [/^Progress Claim #(\d+) submitted — (\d+) task\(s\), draft invoice (.+) auto-created\.$/,
@@ -482,6 +490,12 @@ async function api(path, method = "GET", body) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Something went wrong");
   return data;
+}
+// Xóa có hỏi xác nhận (dùng chung cho mọi nút Delete). Trả về true nếu đã xóa.
+async function deleteWithConfirm(confirmMsg, path, doneMsg) {
+  if (!window.confirm(tr(confirmMsg))) return false;
+  try { await api(path, "DELETE"); toast(doneMsg); return true; }
+  catch (err) { toast(err.message, true); return false; }
 }
 
 function toast(msg, isError) {
@@ -720,7 +734,7 @@ function renderClients(root) {
     { key: "company_name", label: "Company / Contractor Name", type: "text", required: true, default: editing?.company_name },
     { key: "contact_person", label: "Contact Person", type: "text", default: editing?.contact_person },
     { key: "email", label: "Email", type: "email", default: editing?.email },
-    { key: "accountant_email", label: "Accountant Email (for invoices, if different)", type: "email", default: editing?.accountant_email },
+    { key: "accountant_email", label: "Accountant Email", type: "email", default: editing?.accountant_email },
     { key: "phone", label: "Phone Number", type: "text", default: editing?.phone },
     { key: "address", label: "Address (shown on Invoice)", type: "textarea", default: editing?.address },
     { key: "service_type", label: "Service Type", type: "select",
@@ -788,12 +802,20 @@ function renderClients(root) {
       <td>${c.payment_terms_days ?? 30} days</td>
       <td>${feeBadge(c)}</td>
       <td>${statusBadge(c)}</td>
-      <td><button class="ghost" data-edit="${c.client_id}">Edit</button></td>
+      <td class="actions-cell"><button class="ghost" data-edit="${c.client_id}">Edit</button><button class="ghost danger" data-delete="${c.client_id}">Delete</button></td>
     </tr>`).join("");
     card.innerHTML += `<table><thead><tr><th>Company</th><th>Contact</th><th>Email</th><th>Phone</th><th>Service</th><th>Terms</th><th>Fee</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
   }
   root.appendChild(card);
-  card.addEventListener("click", (e) => {
+  card.addEventListener("click", async (e) => {
+    const delId = e.target.getAttribute("data-delete");
+    if (delId) {
+      const c = cache.clients.find(x => x.client_id == delId);
+      const ok = await deleteWithConfirm(`Delete client "${c ? c.company_name : ""}"? This cannot be undone.`,
+        "/api/clients?id=" + delId, "Client deleted.");
+      if (ok) { if (editingRecord && editingRecord.table === "clients" && editingRecord.id == delId) editingRecord = null; render(); }
+      return;
+    }
     const id = e.target.getAttribute("data-edit");
     if (!id) return;
     editingRecord = { table: "clients", id: parseInt(id) };
@@ -923,7 +945,7 @@ function renderQuotations(root) {
       tr.innerHTML = `<td>${q.project_name}</td><td>${clientName(q.client_id)}</td><td>${fmtDate(q.created_date)}</td>
         <td>${q.contract_type === "fixed" ? "Fixed Price" : "Hourly"}</td>
         <td class="money">${aud(q.total_amount_cents)}</td><td>${statusBadge}</td>
-        <td class="actions-cell">${approveBtn}<button class="ghost" data-edit="${q.quotation_id}">Edit</button></td>`;
+        <td class="actions-cell">${approveBtn}<button class="ghost" data-edit="${q.quotation_id}">Edit</button><button class="ghost danger" data-delete="${q.quotation_id}">Delete</button></td>`;
       tbody.appendChild(tr);
     });
     tbl.appendChild(tbody);
@@ -939,6 +961,13 @@ function renderQuotations(root) {
         } catch (err) { e.target.disabled = false; toast(err.message, true); }
       }
       if (editId) { editingRecord = { table: "quotations", id: parseInt(editId) }; render(); }
+      const delId = e.target.getAttribute("data-delete");
+      if (delId) {
+        const q = cache.quotations.find(x => x.quotation_id == delId);
+        const ok = await deleteWithConfirm(`Delete quote "${q ? q.project_name : ""}"? This cannot be undone.`,
+          "/api/quotations?id=" + delId, "Quote deleted.");
+        if (ok) { if (editingRecord && editingRecord.table === "quotations" && editingRecord.id == delId) editingRecord = null; render(); }
+      }
     });
     card.appendChild(tbl);
   }
