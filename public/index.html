@@ -11,6 +11,7 @@
 <!-- Bộ chọn ngày: hiển thị dd/mm/yyyy, vẫn lưu yyyy-mm-dd trong database -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/l10n/vn.min.js"></script>
 <style>
   :root{
     --bg:#F6F7F3;
@@ -87,6 +88,10 @@
   }
   .toast.show{ opacity:1; transform:translateY(0);}
   .money{ font-family:'IBM Plex Mono',monospace; font-size:13px;}
+  /* Nút chuyển ngôn ngữ EN / VI */
+  .lang-switch{ display:flex; gap:4px; margin:18px 10px 0; padding:3px; border:1px solid var(--border); border-radius:8px; width:fit-content;}
+  .lang-switch button{ background:none; border:none; padding:5px 12px; border-radius:6px; font-size:12.5px; font-weight:600; color:var(--text-soft); cursor:pointer;}
+  .lang-switch button.active{ background:var(--accent); color:#fff;}
 </style>
 </head>
 <body>
@@ -94,6 +99,10 @@
 <aside>
   <div class="logo">Ecofree<span>Projects &amp; Cash Flow</span></div>
   <nav id="nav"></nav>
+  <div class="lang-switch" id="lang-switch" title="Language / Ngôn ngữ">
+    <button type="button" data-lang="en">EN</button>
+    <button type="button" data-lang="vi">VI</button>
+  </div>
 </aside>
 
 <main>
@@ -105,6 +114,282 @@
 <div class="toast" id="toast"></div>
 
 <script>
+// ============================================================
+// NGÔN NGỮ GIAO DIỆN (EN / VI)
+// Code gốc viết bằng tiếng Anh. Khi chọn VI, lớp dịch bên dưới tự đổi chữ
+// hiển thị trên màn hình sang tiếng Việt (menu, tiêu đề, nhãn, nút, trạng thái, thông báo).
+// KHÔNG dịch: dữ liệu bạn nhập, PDF hóa đơn, email nhắc nợ, file Excel (gửi khách Úc).
+// Muốn thêm/sửa câu dịch: thêm 1 dòng "Câu tiếng Anh": "Câu tiếng Việt" vào I18N_VI.
+// ============================================================
+const LANG_KEY = "ecofree_lang";
+let LANG = "vi"; // mặc định khi chưa chọn
+try { LANG = localStorage.getItem(LANG_KEY) || "vi"; } catch (e) {}
+const LANG_URL = new URLSearchParams(location.search).get("lang"); // dự phòng khi trình duyệt chặn bộ nhớ
+if (LANG_URL === "en" || LANG_URL === "vi") LANG = LANG_URL;
+
+const I18N_VI = {
+  // --- Menu & tiêu đề trang ---
+  "Projects & Cash Flow": "Dự án & Dòng tiền",
+  "Dashboard": "Tổng quan", "Clients": "Khách hàng", "Staff": "Nhân viên", "Quotes": "Báo giá",
+  "Jobs": "Đơn hàng", "Invoices": "Hóa đơn", "Staff Payouts": "Thù lao nhân viên", "Reports": "Báo cáo",
+  "Today's action items": "Việc cần làm hôm nay",
+  "Client records & transfer fee settings": "Hồ sơ khách hàng & cài đặt phí chuyển tiền",
+  "Staff records & management fee rate": "Hồ sơ nhân viên & tỷ lệ phí quản lý",
+  "Create quotes, approve into jobs": "Tạo báo giá, duyệt thành đơn hàng",
+  "Active jobs — Fixed Price / Hourly": "Đơn hàng đang chạy — Trọn gói / Theo giờ",
+  "Invoices, due dates & Day-7 payment reminders": "Hóa đơn, hạn thanh toán & nhắc nợ ngày thứ 7",
+  "Calculate & approve staff payouts": "Tính & duyệt thù lao nhân viên",
+  "Net cash flow & bad debt risk": "Dòng tiền ròng & rủi ro nợ xấu",
+
+  // --- Chung ---
+  "Loading…": "Đang tải…", "Search…": "Tìm kiếm…", "Something went wrong": "Đã có lỗi xảy ra",
+  "Save": "Lưu", "Update": "Cập nhật", "Cancel": "Hủy", "Edit": "Sửa", "Approve": "Duyệt", "Pay": "Chi trả",
+  "Calculate": "Tính toán", "Mark Complete": "Đánh dấu hoàn thành", "Mark as Paid": "Đánh dấu đã thanh toán",
+  "Yes": "Có", "Total": "Tổng", "Amount": "Số tiền", "Type": "Loại", "Status": "Trạng thái", "Note": "Ghi chú",
+  "Notes": "Ghi chú", "Notes:": "Ghi chú:", "Name": "Họ tên", "Role": "Vai trò", "Email": "Email", "Phone": "Điện thoại",
+  "Phone Number": "Số điện thoại", "Address": "Địa chỉ", "From": "Từ ngày", "To": "Đến ngày", "Period": "Kỳ",
+  "Created": "Ngày tạo", "Date Created": "Ngày tạo", "Created Date": "Ngày tạo", "Code": "Mã", "Current": "Đang áp dụng",
+  "Active": "Đang làm", "Inactive": "Đã nghỉ", "Active only": "Chỉ đang hoạt động",
+  // Gợi ý trong ô tìm kiếm / ô nhập
+  "Search by company, contact, email…": "Tìm theo công ty, người liên hệ, email…",
+  "Search by invoice code, client…": "Tìm theo mã hóa đơn, khách hàng…",
+  "Search by name, nickname, position…": "Tìm theo họ tên, tên gọi ngắn, vị trí…",
+  "Search by project name, client…": "Tìm theo tên dự án, khách hàng…",
+  "Search by project, client…": "Tìm theo dự án, khách hàng…",
+  "Search by staff name, job code…": "Tìm theo tên nhân viên, đơn hàng…",
+  "e.g. 7.5": "ví dụ 7.5", "dd/mm/yyyy hh:mm": "dd/mm/yyyy hh:mm",
+  "All statuses": "Tất cả trạng thái", "All types": "Tất cả loại", "Failed to load data.": "Không tải được dữ liệu.",
+  "Please check: have you created the D1 database, run schema.sql, and attached the D1 binding named":
+    "Vui lòng kiểm tra: đã tạo database D1, chạy schema.sql và gắn D1 binding tên",
+  "to the project?": "vào dự án chưa?",
+
+  // --- Trạng thái & giá trị hiển thị ---
+  "Draft": "Nháp", "draft": "Nháp", "Sent": "Đã gửi", "sent": "Đã gửi", "Approved": "Đã duyệt", "approved": "Đã duyệt",
+  "Rejected": "Từ chối", "rejected": "Từ chối", "In Progress": "Đang làm", "in_progress": "Đang làm",
+  "Completed": "Hoàn thành", "completed": "Hoàn thành", "Overdue": "Quá hạn", "Paid": "Đã thanh toán", "paid": "Đã thanh toán",
+  "Pending": "Chờ xử lý", "Pending Approval": "Chờ duyệt", "pending_approval": "Chờ duyệt",
+  "Draft (Pending)": "Nháp (chờ gửi)", "Sent (Current)": "Đã gửi (trong hạn)", "Reminder Due": "Cần nhắc nợ",
+  "Day-7 reminder sent": "Đã nhắc nợ ngày thứ 7", "No invoice yet": "Chưa có hóa đơn",
+  "client_paid": "Khách đã trả", "bad_debt": "Nợ xấu",
+  "Fixed Price": "Trọn gói", "fixed": "Trọn gói", "Hourly": "Theo giờ", "hourly": "Theo giờ",
+  "Estimator": "Estimator", "estimator": "Estimator", "Drafter": "Drafter", "drafter": "Drafter",
+  "Admin": "Admin", "admin": "Admin", "Marketing": "Marketing", "marketing": "Marketing",
+  "Member": "Thành viên", "member": "Thành viên", "Accountant": "Kế toán", "accountant": "Kế toán",
+  "Manager": "Quản lý", "manager": "Quản lý",
+  "Client Pays 5%": "Khách chịu phí 5%", "Ecofree Pays 5%": "Ecofree chịu phí 5%",
+  "No Fee (Direct Bank Transfer)": "Không phí (chuyển khoản trực tiếp)", "No Fee": "Không phí",
+  "(Use Client default)": "(Theo mặc định của khách hàng)",
+  "Active — Working Together": "Đang hợp tác", "Trial": "Thử việc / Thử hợp tác",
+  "Inactive — No Longer Working Together": "Ngừng hợp tác",
+  "Full (All Services)": "Trọn bộ dịch vụ", "Full": "Trọn bộ", "Administrative": "Hành chính", "Render": "Render",
+  "Estimating": "Estimating", "Drafting": "Drafting",
+
+  // --- Tổng quan ---
+  "🔔 Payment Reminders Due (7 days since invoice sent)": "🔔 Cần nhắc nợ (đã 7 ngày kể từ khi gửi hóa đơn)",
+  "⚠️ Overdue Invoices": "⚠️ Hóa đơn quá hạn",
+  "⏳ Staff Payouts Pending Approval": "⏳ Thù lao chờ duyệt",
+  "No invoices need a reminder today.": "Hôm nay không có hóa đơn nào cần nhắc.",
+  "No overdue invoices.": "Không có hóa đơn quá hạn.",
+  "No payouts pending approval.": "Không có thù lao chờ duyệt.",
+  "Draft Reminder Email": "Soạn email nhắc nợ", "Mark Reminder Sent": "Đánh dấu đã nhắc",
+  "Client has no email on file": "Khách hàng chưa có email", "Reminder marked as sent.": "Đã đánh dấu đã nhắc nợ.",
+
+  // --- Khách hàng ---
+  "Add New Client": "Thêm khách hàng mới", "Client List": "Danh sách khách hàng",
+  "Company / Contractor Name": "Tên công ty / nhà thầu", "Company / Contractor Name *": "Tên công ty / nhà thầu *",
+  "Contact Person": "Người liên hệ", "Contact": "Người liên hệ", "Company": "Công ty", "Client": "Khách hàng", "Client *": "Khách hàng *",
+  "Accountant Email (for invoices, if different)": "Email kế toán (nhận hóa đơn, nếu khác)",
+  "Accountant Email": "Email kế toán", "Address (shown on Invoice)": "Địa chỉ (hiện trên hóa đơn)",
+  "Service Type": "Loại dịch vụ", "Service": "Dịch vụ", "Client Status": "Tình trạng hợp tác",
+  "Default Payment Terms (days)": "Thời hạn thanh toán mặc định (ngày)", "Payment Terms (days)": "Thời hạn thanh toán (ngày)",
+  "Terms": "Thời hạn", "Transfer Fee (Default)": "Phí chuyển tiền (mặc định)", "Transfer Fee": "Phí chuyển tiền",
+  "Default Fee": "Phí mặc định", "Fee": "Phí",
+  "Client updated.": "Đã cập nhật khách hàng.", "Client added.": "Đã thêm khách hàng.",
+  "No clients yet.": "Chưa có khách hàng nào.", "No clients match your filter.": "Không có khách hàng phù hợp bộ lọc.",
+
+  // --- Nhân viên ---
+  "Add New Staff": "Thêm nhân viên mới", "Staff List": "Danh sách nhân viên",
+  "Full Name": "Họ tên", "Full Name *": "Họ tên *", "Nickname": "Tên gọi ngắn",
+  "Nickname (short name shown in Jobs)": "Tên gọi ngắn (hiện trong Đơn hàng)", "Position": "Vị trí",
+  "Avg. Hourly Rate (AUD)": "Đơn giá TB/giờ (AUD)", "Avg. Rate": "Đơn giá TB", "Avg Rate (AUD/hr)": "Đơn giá TB (AUD/giờ)",
+  "Management Fee Rate (%)": "Tỷ lệ phí quản lý (%)", "Mgmt Fee %": "Phí QL %", "Mgmt Fee": "Phí QL",
+  "System Role": "Vai trò hệ thống", "Start Date": "Ngày bắt đầu", "End Date": "Ngày kết thúc",
+  "End Date (leave blank if still active)": "Ngày kết thúc (để trống nếu còn làm)",
+  "Currently active (uncheck if no longer working here)": "Đang làm việc (bỏ chọn nếu đã nghỉ)",
+  "Staff updated.": "Đã cập nhật nhân viên.", "Staff added.": "Đã thêm nhân viên.",
+  "No staff yet.": "Chưa có nhân viên nào.", "No staff match your filter.": "Không có nhân viên phù hợp bộ lọc.",
+
+  // --- Báo giá ---
+  "Create New Quote": "Tạo báo giá mới", "Quote List": "Danh sách báo giá",
+  "Project Name": "Tên dự án", "Project Name *": "Tên dự án *", "Project": "Dự án", "Contract Type": "Hình thức hợp đồng",
+  "Quote Valid Until": "Báo giá có hiệu lực đến", "Valid Until": "Hiệu lực đến",
+  "Quoted Amount": "Giá trị báo giá", "Quoted Amount (AUD)": "Giá trị báo giá (AUD)",
+  "Notes (project pricing notes — will carry over to the Job when approved)":
+    "Ghi chú (ghi chú giá dự án — sẽ chuyển sang Đơn hàng khi duyệt)",
+  "Approve → Create Job": "Duyệt → Tạo đơn hàng",
+  "You need to add at least 1 Client before creating a Quote.": "Cần thêm ít nhất 1 khách hàng trước khi tạo báo giá.",
+  "Quote updated.": "Đã cập nhật báo giá.", "Quote created.": "Đã tạo báo giá.",
+  "No quotes yet.": "Chưa có báo giá nào.", "No quotes match your filter.": "Không có báo giá phù hợp bộ lọc.",
+  "This quote has already been approved into a Job — editing it here will NOT update the existing job. To change the job's figures, edit it directly on the Jobs tab.":
+    "Báo giá này đã được duyệt thành Đơn hàng — sửa ở đây sẽ KHÔNG cập nhật đơn hàng đã tạo. Muốn đổi số liệu đơn hàng, hãy sửa trực tiếp ở tab Đơn hàng.",
+
+  // --- Đơn hàng ---
+  "+ New Job (without Quote)": "+ Tạo đơn hàng (không qua báo giá)",
+  "Create New Job (without Quote)": "Tạo đơn hàng mới (không qua báo giá)", "Create Job": "Tạo đơn hàng",
+  "Agreed Amount (AUD)": "Giá trị thỏa thuận (AUD)", "Handover Deadline": "Hạn bàn giao", "Deadline": "Hạn bàn giao",
+  "Estimated Hours (used for bad-debt calculation)": "Số giờ ước tính (dùng tính hỗ trợ nợ xấu)",
+  "Estimated Exchange Rate (AUD/VND)": "Tỷ giá dự kiến (AUD/VND)",
+  "You need to add at least 1 Client before creating a Job.": "Cần thêm ít nhất 1 khách hàng trước khi tạo đơn hàng.",
+  "No jobs yet — approve a Quote, or click \"+ New Job\" above.": "Chưa có đơn hàng — hãy duyệt 1 báo giá, hoặc bấm \"+ Tạo đơn hàng\" ở trên.",
+  "No jobs match your filter.": "Không có đơn hàng phù hợp bộ lọc.",
+  "👆 Select a job above to enter details (hours worked / staff pay).": "👆 Chọn 1 đơn hàng ở trên để nhập chi tiết (giờ làm / tiền công nhân viên).",
+  "Edit Job Details": "Sửa thông tin đơn hàng", "Job updated.": "Đã cập nhật đơn hàng.",
+  "Total Quoted Amount": "Tổng giá trị báo giá", "Allocated to Tasks": "Đã phân bổ cho công việc",
+  "Allocated to Staff": "Đã phân bổ cho nhân viên", "⚠️ Exceeds the quoted amount!": "⚠️ Vượt giá trị báo giá!",
+  "Add Staff & Fixed Pay": "Thêm nhân viên & tiền công cố định", "Staff & Pay for This Job": "Nhân viên & tiền công của đơn này",
+  "Staff Member": "Nhân viên", "Staff Member *": "Nhân viên *", "Fixed Pay (AUD)": "Tiền công cố định (AUD)",
+  "Fixed Pay (AUD) *": "Tiền công cố định (AUD) *", "Delivery Date": "Ngày bàn giao", "Delivered": "Đã bàn giao",
+  "No staff yet.": "Chưa có nhân viên nào.", "Added.": "Đã thêm.", "Marked complete.": "Đã đánh dấu hoàn thành.",
+  "When ALL staff on this job are marked Complete, the system auto-creates a draft invoice on the Invoices tab (using the Quoted Amount above).":
+    "Khi TẤT CẢ nhân viên trong đơn được đánh dấu Hoàn thành, hệ thống tự tạo hóa đơn nháp ở tab Hóa đơn (theo Giá trị báo giá ở trên).",
+  "Add New Task": "Thêm công việc mới", "Project Task List": "Danh sách công việc",
+  "Task Name / Description": "Tên / mô tả công việc", "Task Name / Description *": "Tên / mô tả công việc *",
+  "Time Frame — Start (reference)": "Khung thời gian — Bắt đầu (tham khảo)",
+  "Time Frame — End (reference)": "Khung thời gian — Kết thúc (tham khảo)",
+  "Hours Worked (decimal, e.g. 7.5)": "Số giờ làm (số thập phân, ví dụ 7.5)",
+  "Hours Worked (decimal, reference only — not used for billing)": "Số giờ làm (số thập phân, chỉ tham khảo — không dùng tính tiền)",
+  "Client Bill Rate /hr (AUD)": "Đơn giá thu khách/giờ (AUD)", "Staff Pay Rate /hr (AUD)": "Đơn giá trả NV/giờ (AUD)",
+  "No.": "STT", "Task": "Công việc", "Time Frame": "Khung thời gian", "Hours": "Số giờ",
+  "Client Amount": "Tiền thu khách", "Staff Amount": "Tiền trả NV", "Progress Claim": "Đợt thanh toán",
+  "No tasks yet.": "Chưa có công việc nào.", "Time Frame End must be after Start.": "Giờ kết thúc phải sau giờ bắt đầu.",
+  "Task updated.": "Đã cập nhật công việc.", "Task added.": "Đã thêm công việc.",
+  "Submit Progress Claim (collects completed, unclaimed tasks)": "Chốt đợt thanh toán (gom các việc đã xong, chưa chốt)",
+  "Please select a date range.": "Vui lòng chọn khoảng thời gian.", "Progress Claim History": "Lịch sử các đợt thanh toán",
+  "Claim #": "Đợt #", "No progress claims yet.": "Chưa có đợt thanh toán nào.",
+  "Each time you submit a Progress Claim, the system auto-generates a draft invoice on the Invoices tab — just review it, set the Sent Date, and export the PDF to send to your client.":
+    "Mỗi lần chốt đợt thanh toán, hệ thống tự tạo hóa đơn nháp ở tab Hóa đơn — bạn chỉ cần kiểm tra, điền Ngày gửi và xuất PDF gửi khách.",
+
+  // --- Hóa đơn ---
+  "Invoice List": "Danh sách hóa đơn", "Invoice": "Hóa đơn", "Invoice Code": "Mã hóa đơn", "Invoice Code *": "Mã hóa đơn *",
+  "Additional Transfer Fee (AUD)": "Phí chuyển tiền bổ sung (AUD)", "Sent Date": "Ngày gửi", "Due Date": "Hạn thanh toán",
+  "Due": "Hạn", "Due Date (leave blank to auto-calc: Sent Date + Client's Payment Terms)":
+    "Hạn thanh toán (để trống để tự tính: Ngày gửi + Thời hạn thanh toán của khách)",
+  "Payment Received Date": "Ngày nhận tiền", "Payment Date": "Ngày chi trả", "Subtotal (AUD)": "Tạm tính (AUD)",
+  "📄 Preview PDF": "📄 Xem trước PDF", "⬇ Download PDF": "⬇ Tải PDF", "✕ Close": "✕ Đóng", "Preparing preview…": "Đang chuẩn bị bản xem trước…",
+  "Invoice updated.": "Đã cập nhật hóa đơn.",
+  "No invoices yet — created automatically when you submit a Progress Claim (Jobs tab).":
+    "Chưa có hóa đơn — hóa đơn tự tạo khi bạn chốt đợt thanh toán (tab Đơn hàng).",
+  "No invoices match your filter.": "Không có hóa đơn phù hợp bộ lọc.",
+  "Marked as paid. The matching payout will be auto-created on the Staff Payouts tab.":
+    "Đã đánh dấu khách đã thanh toán. Thù lao tương ứng sẽ tự tạo ở tab Thù lao nhân viên.",
+  "ℹ️ Invoices are no longer created manually here — they're auto-generated when you submit a Progress Claim (Hourly jobs) or mark all staff Complete (Fixed Price jobs) on the Jobs tab. Just review, set the Sent Date, and export the PDF.":
+    "ℹ️ Hóa đơn không còn tạo tay ở đây — hệ thống tự tạo khi bạn chốt đợt thanh toán (đơn Theo giờ) hoặc đánh dấu tất cả nhân viên Hoàn thành (đơn Trọn gói) ở tab Đơn hàng. Bạn chỉ cần kiểm tra, điền Ngày gửi và xuất PDF.",
+  "Editing an existing invoice. If you change the Status to 'Paid' here, the system will still auto-generate the matching Staff Payout, just like using the 'Mark as Paid' button.":
+    "Đang sửa hóa đơn có sẵn. Nếu đổi Trạng thái sang 'Đã thanh toán' ở đây, hệ thống vẫn tự tạo Thù lao tương ứng, giống như bấm nút 'Đánh dấu đã thanh toán'.",
+
+  // --- Thù lao ---
+  "Edit Staff Payout": "Sửa thù lao nhân viên", "Job": "Đơn hàng", "Gross": "Tiền gốc", "Net Pay": "Thực nhận",
+  "Tax 7%": "Thuế 7%", "VND Amount": "Quy đổi VND", "Gross Amount (AUD)": "Tiền gốc (AUD)",
+  "Management Fee (AUD)": "Phí quản lý (AUD)", "Tax Withheld 7% (AUD)": "Thuế giữ lại 7% (AUD)",
+  "Net Pay to Staff (AUD)": "NV thực nhận (AUD)", "Net Pay to Staff (AUD) *": "NV thực nhận (AUD) *",
+  "Exchange Rate Applied (AUD/VND)": "Tỷ giá áp dụng (AUD/VND)",
+  "Converted Amount (VND) — for staff payment": "Số tiền quy đổi (VND) — để chi trả nhân viên",
+  "Editing the payout for": "Đang sửa thù lao của",
+  "Amounts shown are suggestions based on the agreed formula — please verify before approving, as this is real financial data. Use 'Edit' to adjust manually if the auto-calculation doesn't match reality.":
+    "Số tiền hiển thị là gợi ý theo công thức đã thống nhất — vui lòng kiểm tra trước khi duyệt vì đây là số liệu tài chính thật. Bấm 'Sửa' để chỉnh tay nếu số tự tính không đúng thực tế.",
+  "No payouts yet. Payouts are created automatically when an invoice is marked 'Paid'.":
+    "Chưa có thù lao. Thù lao tự tạo khi 1 hóa đơn được đánh dấu 'Đã thanh toán'.",
+  "No payouts match your filter.": "Không có thù lao phù hợp bộ lọc.", "Calculating…": "Đang tính…",
+  "Calculation complete — please review before approving.": "Đã tính xong — vui lòng kiểm tra trước khi duyệt.",
+  "Payout updated.": "Đã cập nhật thù lao.", "Approved.": "Đã duyệt.", "Marked as paid.": "Đã đánh dấu đã thanh toán.",
+
+  // --- Báo cáo ---
+  "💾 Data Backup & Reports": "💾 Sao lưu dữ liệu & Báo cáo",
+  "Download a full copy of your data to keep on your computer or Google Drive — separate from Cloudflare. Recommended: do this weekly, and before making any major changes to the software.":
+    "Tải 1 bản sao đầy đủ dữ liệu để lưu trên máy tính hoặc Google Drive — tách biệt khỏi Cloudflare. Nên làm hằng tuần và trước mỗi lần thay đổi lớn phần mềm.",
+  "Download Raw Backup (JSON)": "Tải bản sao lưu (JSON)", "📊 Download Excel Report (.xlsx)": "📊 Tải báo cáo Excel (.xlsx)",
+  "Preparing backup…": "Đang chuẩn bị bản sao lưu…", "Backup downloaded.": "Đã tải bản sao lưu.",
+  "Preparing Excel file…": "Đang chuẩn bị file Excel…", "Excel file downloaded.": "Đã tải file Excel.",
+  "Date Filter": "Lọc theo thời gian", "View Report": "Xem báo cáo",
+  "Revenue Received from Clients": "Doanh thu thực nhận từ khách", "Ecofree Management Fee Retained": "Phí quản lý Ecofree giữ lại",
+  "Total Staff Payouts Paid": "Tổng thù lao đã chi cho nhân viên", "7% Tax Fund Withheld (held for staff)": "Quỹ thuế 7% đã giữ (giữ hộ nhân viên)",
+  "May's Net Accumulated Cash Flow": "Dòng tiền ròng tích lũy của May",
+  "⚠️ Bad Debt Risk": "⚠️ Rủi ro nợ xấu", "No bad debt cases.": "Không có trường hợp nợ xấu.",
+  "Supported Staff": "Nhân viên được hỗ trợ", "Amount Subsidized by May": "Số tiền May hỗ trợ",
+  "No data yet": "Chưa có dữ liệu",
+};
+
+// Câu có phần thay đổi (tên, số...) -> dịch theo mẫu
+const I18N_VI_PATTERNS = [
+  [/^Edit Client: (.+)$/, "Sửa khách hàng: $1"], [/^Edit Staff: (.+)$/, "Sửa nhân viên: $1"],
+  [/^Edit Quote: (.+)$/, "Sửa báo giá: $1"], [/^Edit Task: (.+)$/s, "Sửa công việc: $1"],
+  [/^Edit Invoice: (.+)$/, "Sửa hóa đơn: $1"], [/^Job Details: (.+)$/, "Chi tiết đơn hàng: $1"],
+  [/^Job created: (.*)$/, "Đã tạo đơn hàng: $1"], [/^Job #(\d+)(.*)$/, "Đơn hàng #$1$2"],
+  [/^Claimed #(\d+)$/, "Đã chốt đợt #$1"], [/^Invoice #(\d+) created$/, "Đã tạo hóa đơn #$1"],
+  [/^(\d+) days$/, "$1 ngày"], [/^Invoice Preview — (.+)$/, "Xem trước hóa đơn — $1"],
+  [/^💰 Net Cash Flow \((.+)\)$/, "💰 Dòng tiền ròng ($1)"],
+  [/^Draft invoice (.+) auto-created — go to the Invoices tab to finish it\.$/, "Đã tự tạo hóa đơn nháp $1 — vào tab Hóa đơn để hoàn tất."],
+  [/^Progress Claim #(\d+) submitted — (\d+) task\(s\), draft invoice (.+) auto-created\.$/,
+    "Đã chốt đợt thanh toán #$1 — $2 công việc, tự tạo hóa đơn nháp $3."],
+  [/^This task is already included in Progress Claim #(\d+)\. Editing it here will NOT update the invoice already generated from that claim — you'll need to edit the invoice directly on the Invoices tab if needed\.$/,
+    "Công việc này đã nằm trong đợt thanh toán #$1. Sửa ở đây sẽ KHÔNG cập nhật hóa đơn đã tạo từ đợt đó — nếu cần, hãy sửa trực tiếp hóa đơn ở tab Hóa đơn."],
+  [/^— Job (.+)\. Changing the amounts here will OVERRIDE the auto-calculated figures — please double-check before updating\.$/,
+    "— Đơn hàng $1. Sửa số tiền ở đây sẽ GHI ĐÈ số liệu tự tính — vui lòng kiểm tra kỹ trước khi cập nhật."],
+  [/^"(.+)" must be a decimal number, e\.g\. 7\.5$/, (m, label) => `"${tr(label)}" phải là số thập phân, ví dụ 7.5`],
+];
+
+// Dịch 1 câu (giữ nguyên khoảng trắng đầu/cuối). Không có trong từ điển -> giữ nguyên.
+function tr(s) {
+  if (LANG !== "vi" || !s) return s;
+  const core = s.trim().replace(/\s+/g, " ");
+  if (!core) return s;
+  let out = I18N_VI[core];
+  if (out === undefined) {
+    for (const [re, rep] of I18N_VI_PATTERNS) { if (re.test(core)) { out = core.replace(re, rep); break; } }
+  }
+  if (out === undefined || out === core) return s;
+  return s.match(/^\s*/)[0] + out + s.match(/\s*$/)[0];
+}
+function translateNode(node) {
+  if (LANG !== "vi" || !node) return;
+  if (node.nodeType === 3) { const t = tr(node.data); if (t !== node.data) node.data = t; return; }
+  if (node.nodeType !== 1 || node.tagName === "SCRIPT" || node.tagName === "STYLE" || node.tagName === "IFRAME") return;
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  let n; while ((n = walker.nextNode())) {
+    if (n.parentElement && ["SCRIPT", "STYLE"].includes(n.parentElement.tagName)) continue;
+    const t = tr(n.data); if (t !== n.data) n.data = t;
+  }
+  const els = [node, ...node.querySelectorAll("[placeholder],[title]")];
+  els.forEach(el => {
+    if (el.placeholder) { const t = tr(el.placeholder); if (t !== el.placeholder) el.placeholder = t; }
+    if (el.title) { const t = tr(el.title); if (t !== el.title) el.title = t; }
+  });
+}
+// Tự dịch mọi thứ mới xuất hiện trên màn hình (bảng, form, thông báo...) — không cần sửa từng chỗ trong code
+if (LANG === "vi") {
+  new MutationObserver(muts => muts.forEach(m => {
+    if (m.type === "characterData") translateNode(m.target);
+    else m.addedNodes.forEach(translateNode);
+  })).observe(document.body, { childList: true, subtree: true, characterData: true });
+  document.documentElement.lang = "vi";
+} else {
+  document.documentElement.lang = "en";
+}
+function fpLocale() { return LANG === "vi" && window.flatpickr && flatpickr.l10ns && flatpickr.l10ns.vn ? "vn" : "default"; }
+// Nút EN / VI: lưu lựa chọn rồi tải lại trang để toàn bộ giao diện đổi ngôn ngữ
+document.querySelectorAll("#lang-switch button").forEach(btn => {
+  btn.classList.toggle("active", btn.dataset.lang === LANG);
+  btn.onclick = () => {
+    if (btn.dataset.lang === LANG) return;
+    let saved = false;
+    try { localStorage.setItem(LANG_KEY, btn.dataset.lang); saved = true; } catch (e) {}
+    if (saved && !LANG_URL) location.reload();
+    else location.search = "?lang=" + btn.dataset.lang;
+  };
+});
+translateNode(document.querySelector("aside"));
+document.title = LANG === "vi" ? "Ecofree — Quản lý Dự án & Dòng tiền" : "Ecofree — Project & Cash Flow Management";
+
 const TABS = [
   { id:"tongquan", label:"Dashboard" },
   { id:"clients", label:"Clients" },
@@ -250,10 +535,10 @@ function fmtTimeFrame(start, end) {
 function enhanceDateInputs(root) {
   if (!window.flatpickr) return;
   root.querySelectorAll('input[type="date"]').forEach(el => flatpickr(el, {
-    dateFormat: "Y-m-d", altInput: true, altFormat: "d/m/Y", allowInput: true,
+    dateFormat: "Y-m-d", altInput: true, altFormat: "d/m/Y", allowInput: true, locale: fpLocale(),
   }));
   root.querySelectorAll('input[data-datetime]').forEach(el => flatpickr(el, {
-    enableTime: true, time_24hr: true, dateFormat: "Y-m-d H:i", altInput: true, altFormat: "d/m/Y H:i", allowInput: true,
+    enableTime: true, time_24hr: true, dateFormat: "Y-m-d H:i", altInput: true, altFormat: "d/m/Y H:i", allowInput: true, locale: fpLocale(),
   }));
 }
 // Số giờ: luôn hiển thị dạng thập phân 2 chữ số (7.50)
