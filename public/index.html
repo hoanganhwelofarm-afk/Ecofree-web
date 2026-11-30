@@ -47,7 +47,7 @@
   }
   nav button:hover{ background:var(--accent-soft); color:var(--accent);}
   nav button.active{ background:var(--accent); color:#fff;}
-  main{ flex:1; padding:32px 40px; max-width:1100px;}
+  main{ flex:1; min-width:0; padding:32px 40px;}
   h1{ font-size:22px; margin:0 0 4px;}
   .subtitle{ color:var(--text-soft); font-size:14px; margin-bottom:24px;}
   .card{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px 22px; margin-bottom:20px;}
@@ -228,6 +228,9 @@ const I18N_VI = {
   "Project Name": "Tên dự án", "Project Name *": "Tên dự án *", "Project": "Dự án", "Contract Type": "Hình thức hợp đồng",
   "Quote Valid Until": "Báo giá có hiệu lực đến", "Valid Until": "Hiệu lực đến",
   "Quoted Amount": "Giá trị báo giá", "Quoted Amount (AUD)": "Giá trị báo giá (AUD)",
+  "Unit Price (AUD per hour / per contract)": "Đơn giá (AUD / 1 giờ hoặc 1 hợp đồng)", "Unit Price (AUD per hour / per contract) *": "Đơn giá (AUD / 1 giờ hoặc 1 hợp đồng) *",
+  "Quoted Hours": "Số giờ báo giá", "Quoted Amount (AUD) — auto": "Tổng giá trị báo giá (AUD) — tự tính",
+  "Please enter the Quoted Hours.": "Vui lòng nhập Số giờ báo giá.",
   "Notes (project pricing notes — will carry over to the Job when approved)":
     "Ghi chú (ghi chú giá dự án — sẽ chuyển sang Đơn hàng khi duyệt)",
   "Approve → Create Job": "Duyệt → Tạo đơn hàng",
@@ -883,6 +886,25 @@ function renderStaff(root) {
 }
 
 // ---------- BÁO GIÁ ----------
+// Tổng báo giá = Đơn giá × Số lượng (Trọn gói: số lượng = 1). Làm tròn tới cent.
+function quoteTotalCents(unitCents, qty) { return Math.round((unitCents || 0) * (Number(qty) || 0)); }
+function parseDecimal(v) { const n = Number(String(v ?? "").trim().replace(",", ".")); return isNaN(n) ? 0 : n; }
+// Gắn tính tự động vào form Báo giá: đổi Hình thức / Đơn giá / Số giờ -> ô Tổng cập nhật ngay
+function wireQuoteCalc(card) {
+  const f = card.querySelector("form");
+  const type = f.elements.contract_type, unit = f.elements.unit_price_aud, qty = f.elements.quantity, total = f.elements.total_preview;
+  total.readOnly = true; total.tabIndex = -1; total.style.background = "var(--accent-soft)"; total.style.fontWeight = "600";
+  const update = () => {
+    const fixed = type.value === "fixed";
+    if (fixed) qty.value = "1";
+    qty.readOnly = fixed; qty.style.background = fixed ? "#f1f1f1" : "";
+    total.value = aud(quoteTotalCents(toCents(unit.value), fixed ? 1 : parseDecimal(qty.value)));
+  };
+  type.addEventListener("change", () => { if (type.value === "hourly" && qty.value === "1") qty.value = ""; update(); });
+  unit.addEventListener("input", update); qty.addEventListener("input", update);
+  f.addEventListener("reset", () => setTimeout(update, 0));
+  update();
+}
 function renderQuotations(root) {
   if (cache.clients.length === 0) {
     root.appendChild(warnCard("You need to add at least 1 Client before creating a Quote."));
@@ -891,19 +913,26 @@ function renderQuotations(root) {
   if (editing && editing.status === "approved") {
     root.appendChild(warnCard("This quote has already been approved into a Job — editing it here will NOT update the existing job. To change the job's figures, edit it directly on the Jobs tab."));
   }
-  root.appendChild(formCard(editing ? "Edit Quote: " + editing.project_name : "Create New Quote", [
+  // Đơn giá & Số lượng: báo giá cũ (trước khi có 2 ô này) -> Trọn gói lấy tổng làm đơn giá; Theo giờ để trống cho bạn nhập lại
+  const legacyUnit = editing && editing.unit_price_cents == null && editing.contract_type === "fixed" ? editing.total_amount_cents : editing?.unit_price_cents;
+  const quoteCard = formCard(editing ? "Edit Quote: " + editing.project_name : "Create New Quote", [
     { key: "client_id", label: "Client", type: "select", options: cache.clients.map(c=>c.client_id), labels: Object.fromEntries(cache.clients.map(c=>[c.client_id,c.company_name])), required: true, default: editing?.client_id },
     { key: "project_name", label: "Project Name", type: "text", required: true, default: editing?.project_name },
     { key: "created_date", label: "Date Created", type: "date", default: editing?.created_date || todayISO() },
-    { key: "valid_until", label: "Quote Valid Until", type: "date", default: editing?.valid_until },
     { key: "contract_type", label: "Contract Type", type: "select", options: ["fixed","hourly"], labels:{fixed:"Fixed Price",hourly:"Hourly"}, default: editing?.contract_type },
     { key: "fee_mode", label: "Transfer Fee", type: "select", options: ["","client","ecofree","none"],
       labels:{"":"(Use Client default)",client:"Client Pays 5%",ecofree:"Ecofree Pays 5%",none:"No Fee (Direct Bank Transfer)"},
       default: editing?.fee_mode || editing?.fee_payer },
-    { key: "total_amount_aud", label: "Quoted Amount (AUD)", type: "number", step:"0.01", default: editing ? fromCents(editing.total_amount_cents) : undefined },
+    { key: "unit_price_aud", label: "Unit Price (AUD per hour / per contract)", type: "number", step:"0.01", min: 0, required: true, default: legacyUnit != null ? fromCents(legacyUnit) : undefined },
+    { key: "quantity", label: "Quoted Hours", type: "decimal", default: editing?.contract_type === "fixed" ? 1 : editing?.quantity },
+    { key: "total_preview", label: "Quoted Amount (AUD) — auto", type: "text", default: editing ? aud(editing.total_amount_cents) : "" },
     { key: "notes", label: "Notes (project pricing notes — will carry over to the Job when approved)", type: "textarea", default: editing?.notes },
   ], async (data) => {
-    data.total_amount_cents = toCents(data.total_amount_aud); delete data.total_amount_aud;
+    delete data.total_preview;
+    if (data.contract_type === "fixed") data.quantity = 1;
+    if (data.contract_type === "hourly" && !(data.quantity > 0)) throw new Error("Please enter the Quoted Hours.");
+    data.unit_price_cents = toCents(data.unit_price_aud); delete data.unit_price_aud;
+    data.total_amount_cents = quoteTotalCents(data.unit_price_cents, data.quantity);
     if (!data.fee_mode) data.fee_mode = clientDefaultFeeMode(data.client_id);
     if (editing) {
       await api("/api/quotations?id=" + editing.quotation_id, "PUT", data);
@@ -913,7 +942,9 @@ function renderQuotations(root) {
       await api("/api/quotations", "POST", data);
       toast("Quote created."); render();
     }
-  }, null, { editing: !!editing, submitLabel: editing ? "Update" : "Save", onCancel: editing ? () => { editingRecord = null; render(); } : null }));
+  }, null, { editing: !!editing, submitLabel: editing ? "Update" : "Save", onCancel: editing ? () => { editingRecord = null; render(); } : null });
+  wireQuoteCalc(quoteCard);
+  root.appendChild(quoteCard);
 
   root.appendChild(filterBar("quotations", {
     placeholder: "Search by project name, client…",
@@ -944,7 +975,7 @@ function renderQuotations(root) {
       const approveBtn = q.status !== "approved" ? `<button class="primary" data-approve="${q.quotation_id}">Approve → Create Job</button>` : "";
       tr.innerHTML = `<td>${q.project_name}</td><td>${clientName(q.client_id)}</td><td>${fmtDate(q.created_date)}</td>
         <td>${q.contract_type === "fixed" ? "Fixed Price" : "Hourly"}</td>
-        <td class="money">${aud(q.total_amount_cents)}</td><td>${statusBadge}</td>
+        <td class="money">${aud(q.total_amount_cents)}${q.contract_type === "hourly" && q.unit_price_cents != null && q.quantity ? `<div style="font-size:12px;color:var(--text-soft);">${aud(q.unit_price_cents)} × ${fmtHours(q.quantity)} h</div>` : ""}</td><td>${statusBadge}</td>
         <td class="actions-cell">${approveBtn}<button class="ghost" data-edit="${q.quotation_id}">Edit</button><button class="ghost danger" data-delete="${q.quotation_id}">Delete</button></td>`;
       tbody.appendChild(tr);
     });
@@ -1610,8 +1641,10 @@ function exportExcelReport() {
 
   const quotesRows = cache.quotations.filter(q => !q.is_direct).map(q => ({
     Project: q.project_name, Client: clientName(q.client_id),
-    "Created Date": xDate(q.created_date), "Valid Until": xDate(q.valid_until),
+    "Created Date": xDate(q.created_date),
     Type: q.contract_type === "fixed" ? "Fixed Price" : "Hourly",
+    "Unit Price (AUD)": q.unit_price_cents == null ? "" : money(q.unit_price_cents),
+    "Quantity (hours / 1 contract)": q.quantity ?? "",
     "Quoted Amount (AUD)": money(q.total_amount_cents), Status: q.status,
   }));
   XLSX.utils.book_append_sheet(wb, sheetOrPlaceholder(quotesRows), "Quotes");
