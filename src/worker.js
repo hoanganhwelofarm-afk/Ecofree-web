@@ -5,7 +5,7 @@
 const TABLES = {
   clients: { pk: "client_id", columns: ["client_code","company_name","contact_person","email","phone","address","accountant_email","service_type","client_status","payment_terms_days","client_pays_fee_default","default_fee_mode"] },
   staff: { pk: "staff_id", columns: ["staff_code","full_name","nickname","role","bank_info","avg_hourly_rate_cents","management_fee_rate","management_fee_rate_pct","start_date","end_date","user_role","is_active"] },
-  quotations: { pk: "quotation_id", columns: ["quotation_code","client_id","project_name","created_date","valid_until","contract_type","fee_payer","fee_mode","total_amount_cents","notes","status","is_direct"] },
+  quotations: { pk: "quotation_id", columns: ["quotation_code","client_id","project_name","created_date","valid_until","contract_type","fee_payer","fee_mode","total_amount_cents","unit_price_cents","quantity","notes","status","is_direct"] },
   orders: { pk: "order_id", columns: ["order_code","quotation_id","client_id","project_name","contract_type","fee_payer","fee_mode","start_date","deadline","estimated_hours","rate_estimated","total_amount_cents","notes","status"] },
   order_staff_payout: { pk: "id", columns: ["order_id","staff_id","fixed_amount_cents","delivered_date","completed"] },
   tasks: { pk: "task_id", columns: ["order_id","task_name","staff_id","hours","work_start","work_end","client_rate_cents","staff_rate_cents","status","billing_cycle_id"] },
@@ -44,7 +44,7 @@ const MIGRATIONS = {
     default_fee_mode: "TEXT DEFAULT 'client'",
   },
   staff: { management_fee_rate_pct: "REAL", start_date: "TEXT", end_date: "TEXT", nickname: "TEXT" },
-  quotations: { fee_mode: "TEXT", notes: "TEXT", is_direct: "INTEGER NOT NULL DEFAULT 0" },
+  quotations: { fee_mode: "TEXT", notes: "TEXT", is_direct: "INTEGER NOT NULL DEFAULT 0", unit_price_cents: "INTEGER", quantity: "REAL" },
   orders: { project_name: "TEXT", fee_mode: "TEXT", total_amount_cents: "INTEGER NOT NULL DEFAULT 0", notes: "TEXT" },
   tasks: { work_start: "TEXT", work_end: "TEXT" },
 };
@@ -202,10 +202,11 @@ async function approveQuotation(request, env) {
   if (q.status === "approved") return json({ error: "Báo giá này đã được duyệt trước đó" }, 400);
   const order_code = genCode("JOB"); // mã nội bộ, không hiển thị
   const res = await env.DB.prepare(
-    `INSERT INTO orders (order_code, quotation_id, client_id, project_name, contract_type, fee_payer, fee_mode, start_date, rate_estimated, total_amount_cents, notes, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, date('now')), 1, ?, ?, 'in_progress')`
+    `INSERT INTO orders (order_code, quotation_id, client_id, project_name, contract_type, fee_payer, fee_mode, start_date, estimated_hours, rate_estimated, total_amount_cents, notes, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, date('now')), ?, 1, ?, ?, 'in_progress')`
   ).bind(order_code, q.quotation_id, q.client_id, nz(q.project_name), q.contract_type, nz(q.fee_payer), nz(q.fee_mode),
-         nz(start_date), q.total_amount_cents ?? 0, nz(q.notes)).run();
+         nz(start_date), q.contract_type === "hourly" ? nz(q.quantity) : null, // số giờ báo giá -> Số giờ dự kiến của Đơn hàng
+         q.total_amount_cents ?? 0, nz(q.notes)).run();
   await env.DB.prepare("UPDATE quotations SET status = 'approved' WHERE quotation_id = ?").bind(quotation_id).run();
   return json({ success: true, order_id: res.meta.last_row_id, project_name: q.project_name });
 }
