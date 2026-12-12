@@ -246,6 +246,28 @@ const I18N_VI = {
   "Completion Dates": "Mốc hoàn thành",
   "Staff ETA": "NV báo", "Promised to Client": "Hẹn KH",
   "Status updated.": "Đã cập nhật trạng thái.",
+  "Exchange rate on the day you received the money (1 AUD = ? VND). Leave blank to add it later via Edit.":
+    "Tỷ giá ngày nhận tiền (1 AUD = ? VND). Để trống nếu muốn nhập sau ở nút Sửa.",
+  "Exchange rate applied when paying the staff member (1 AUD = ? VND). Leave blank to add it later via Edit.":
+    "Tỷ giá áp dụng khi chi trả nhân viên (1 AUD = ? VND). Để trống nếu muốn nhập sau ở nút Sửa.",
+  "Please enter a valid exchange rate, e.g. 16500": "Vui lòng nhập tỷ giá hợp lệ, ví dụ 16500",
+  "Exchange Rate on Receipt (1 AUD = ? VND)": "Tỷ giá ngày nhận tiền (1 AUD = ? VND)",
+  "Transfer fee 5% (Ecofree pays)": "Phí chuyển tiền 5% (Ecofree chịu)", "VAT 5% (GTGT)": "Thuế GTGT 5%",
+  "Personal income tax 2% (TNCN)": "Thuế TNCN 2%", "No rate": "Chưa có tỷ giá", "GRAND TOTAL": "TỔNG CỘNG",
+  "Client total": "Tổng KH", "Staff total": "Tổng NV", "Subtotal": "Cộng",
+  "Item": "Khoản mục", "VND (per-transaction rate)": "VND (theo tỷ giá từng giao dịch)",
+  "(1) Received from clients": "(1) Nhận thanh toán từ khách hàng", "(2) Paid to staff": "(2) Chi trả nhân viên",
+  "(3) Costs (transfer fees + taxes)": "(3) Chi phí (phí chuyển tiền + thuế)",
+  "Company keeps = (1) − (2) − (3)": "Công ty còn lại = (1) − (2) − (3)",
+  "Cash basis: counts money actually received and paid within the selected period.": "Tính theo dòng tiền thực tế: chỉ tính tiền đã thực nhận và thực chi trong kỳ đã chọn.",
+  "Date Received": "Ngày nhận TT", "Amount (AUD)": "Số tiền (AUD)", "Rate": "Tỷ giá", "Amount (VND)": "Số tiền (VND)",
+  "Date Paid": "Ngày thanh toán", "Staff (Nickname)": "Nhân viên (biệt danh)", "Client – Project": "Khách hàng – Dự án",
+  "Amount Paid (AUD)": "Số tiền đã TT (AUD)", "Amount Paid (VND)": "Số tiền đã TT (VND)",
+  "Date": "Ngày", "Cost Type": "Loại chi phí", "Client / Staff": "Khách hàng / Nhân viên", "Base (AUD)": "Cơ sở tính (AUD)",
+  "Cost (AUD)": "Chi phí (AUD)", "Cost (VND)": "Chi phí (VND)", "No data in this period.": "Không có dữ liệu trong kỳ này.",
+  "📊 Download these reports (Excel)": "📊 Tải các báo cáo này (Excel)",
+  "Transfer fee: 5% of the amount received, only for jobs where Ecofree pays the fee (dated on the receipt day). VAT 5% + PIT 2%: the 7% withheld from staff pay, remitted by the company (dated on the staff payment day).":
+    "Phí chuyển tiền: 5% số tiền nhận, chỉ với đơn hàng Ecofree chịu phí (ghi theo ngày nhận tiền). Thuế GTGT 5% + TNCN 2%: chính là 7% đã giữ lại từ tiền của nhân viên, Công ty nộp thay (ghi theo ngày chi trả nhân viên).",
   "The Job was NOT updated because it already has a paid invoice.": "Đơn hàng KHÔNG được cập nhật vì đã có hóa đơn đã thanh toán.",
   "Job and unpaid invoices updated too.": "Đơn hàng và hóa đơn chưa thanh toán cũng đã được cập nhật.",
   "Unpaid invoices updated too.": "Hóa đơn chưa thanh toán cũng đã được cập nhật.",
@@ -359,6 +381,13 @@ const I18N_VI = {
 const I18N_VI_PATTERNS = [
   [/^Edit Client: (.+)$/, "Sửa khách hàng: $1"], [/^Edit Staff: (.+)$/, "Sửa nhân viên: $1"],
   [/^Edit Quote: (.+)$/, "Sửa báo giá: $1"],
+  [/^💰 Company Net After Costs \((.+)\)$/, "💰 Công ty còn lại sau chi phí ($1)"],
+  [/^📥 1\. Payments Received from Clients \((.+)\)$/, "📥 1. Tổng nhận thanh toán từ khách hàng ($1)"],
+  [/^📤 2\. Payments to Staff \((.+)\)$/, "📤 2. Tổng thanh toán cho nhân viên ($1)"],
+  [/^🧾 3\. Costs: Transfer Fees & Taxes \((.+)\)$/, "🧾 3. Chi phí: phí chuyển tiền & thuế ($1)"],
+  [/^(\d+) transaction\(s\) in this period have no exchange rate yet, so they are NOT included in the VND totals\. Add the rate via Edit on the Invoices \/ Staff Payouts tab\.$/,
+    "$1 giao dịch trong kỳ chưa có tỷ giá nên CHƯA được tính vào tổng VND. Hãy nhập tỷ giá bằng nút Sửa ở tab Hóa đơn / Thù lao nhân viên."],
+  [/^(Tổng KH|Tổng NV|Cộng|Client total|Staff total|Subtotal): (.+)$/, (m, a, b) => `${tr(a)}: ${b}`],
   [/^This task is in Progress Claim #(\d+), whose invoice is already PAID — editing it will NOT change that invoice\.$/, "Công việc này thuộc đợt thanh toán #$1, hóa đơn đã THANH TOÁN — sửa ở đây sẽ KHÔNG thay đổi hóa đơn đó."],
   [/^🔗 This task is in Progress Claim #(\d+) — saving will automatically update its unpaid invoice\.$/, "🔗 Công việc này thuộc đợt thanh toán #$1 — khi lưu, hóa đơn chưa thanh toán của đợt này sẽ tự cập nhật."],
   [/^Approve quote "(.*)" and create a Job\? Once approved, the status is locked\.$/s, "Duyệt báo giá \"$1\" và tạo Đơn hàng? Sau khi duyệt, trạng thái sẽ bị khóa."], [/^Edit Task: (.+)$/s, "Sửa công việc: $1"],
@@ -533,6 +562,19 @@ async function deleteWithConfirm(confirmMsg, path, doneMsg) {
   catch (err) { toast(err.message, true); return false; }
 }
 
+// Hỏi tỷ giá AUD→VND khi đánh dấu đã thanh toán (dùng cho báo cáo quy đổi VND).
+// Trả về: số tỷ giá, "" nếu để trống (nhập sau ở nút Sửa), hoặc null nếu bấm Hủy.
+function askRate(msg) {
+  while (true) {
+    const v = window.prompt(tr(msg), "");
+    if (v === null) return null;
+    const t = v.trim().replace(/[\s.]/g, "").replace(",", ".");
+    if (t === "") return "";
+    const n = Number(t);
+    if (!isNaN(n) && n > 0) return n;
+    toast("Please enter a valid exchange rate, e.g. 16500", true);
+  }
+}
 function toast(msg, isError) {
   const t = document.getElementById("toast");
   t.textContent = msg;
@@ -1493,6 +1535,7 @@ function renderInvoices(root) {
       { key: "sent_date", label: "Sent Date", type: "date", default: editing.sent_date },
       { key: "due_date", label: "Due Date (leave blank to auto-calc: Sent Date + Client's Payment Terms)", type: "date", default: editing.due_date },
       { key: "paid_date", label: "Payment Received Date", type: "date", default: editing.paid_date },
+      { key: "rate_actual", label: "Exchange Rate on Receipt (1 AUD = ? VND)", type: "number", step: "any", min: 0, default: editing.rate_actual },
       { key: "status", label: "Status", type: "select", options: ["delivered_pending","sent_within_terms","overdue","paid"],
         labels:{delivered_pending:"Draft (Pending)",sent_within_terms:"Sent (Current)",overdue:"Overdue",paid:"Paid"}, default: editing.status },
     ], async (data) => {
@@ -1566,8 +1609,12 @@ function renderInvoices(root) {
       const editId = e.target.getAttribute("data-edit");
       const pdfId = e.target.getAttribute("data-pdf");
       if (payId) {
+        const rate = askRate("Exchange rate on the day you received the money (1 AUD = ? VND). Leave blank to add it later via Edit.");
+        if (rate === null) return;
         try {
-          await api("/api/invoices?id=" + payId, "PUT", { status: "paid", paid_date: todayISO() });
+          const body = { status: "paid", paid_date: todayISO() };
+          if (rate) body.rate_actual = rate;
+          await api("/api/invoices?id=" + payId, "PUT", body);
           toast("Marked as paid. The matching payout will be auto-created on the Staff Payouts tab.");
           render();
         } catch (err) { toast(err.message, true); }
@@ -1974,7 +2021,14 @@ function renderPayouts(root) {
       try {
         if (calcId) { await api("/api/calc-payout", "POST", { payout_id: parseInt(calcId) }); toast("Calculation complete — please review before approving."); render(); }
         if (approveId) { await api("/api/payouts?id=" + approveId, "PUT", { status: "approved" }); toast("Approved."); render(); }
-        if (payId) { await api("/api/payouts?id=" + payId, "PUT", { status: "paid", payout_date: todayISO() }); toast("Marked as paid."); render(); }
+        if (payId) {
+          const rate = askRate("Exchange rate applied when paying the staff member (1 AUD = ? VND). Leave blank to add it later via Edit.");
+          if (rate === null) return;
+          const body = { status: "paid", payout_date: todayISO() };
+          const po = cache.payouts.find(x => x.payout_id == payId);
+          if (rate) { body.rate_payout = rate; if (po) body.net_amount_vnd = Math.round(((po.net_amount_cents || 0) / 100) * rate); }
+          await api("/api/payouts?id=" + payId, "PUT", body); toast("Marked as paid."); render();
+        }
         if (editId) { editingRecord = { table: "payouts", id: parseInt(editId) }; render(); }
       } catch (err) { toast(err.message, true); }
     });
@@ -2043,22 +2097,10 @@ async function renderReports(root) {
     const to = document.getElementById("rep-to").value;
     resultZone.innerHTML = "<div class='empty'>Calculating…</div>";
     try {
-      const r = await api(`/api/report?from=${from}&to=${to}`);
+      const [r, fr] = await Promise.all([api(`/api/report?from=${from}&to=${to}`), api(`/api/finance-report?from=${from}&to=${to}`)]);
       resultZone.innerHTML = "";
-
-      const c1 = document.createElement("div");
-      c1.className = "card";
-      c1.innerHTML = `<h2>💰 Net Cash Flow (${fmtDate(from)} → ${fmtDate(to)})</h2>
-        <table>
-          <tbody>
-            <tr><td>Revenue Received from Clients</td><td class="money">${aud(r.revenue_received_cents)}</td></tr>
-            <tr><td>Ecofree Management Fee Retained</td><td class="money">${aud(r.management_fee_cents)}</td></tr>
-            <tr><td>Total Staff Payouts Paid</td><td class="money">${aud(r.staff_paid_cents)}</td></tr>
-            <tr><td>7% Tax Fund Withheld (held for staff)</td><td class="money">${aud(r.tax_fund_cents)}</td></tr>
-            <tr><td><b>May's Net Accumulated Cash Flow</b></td><td class="money"><b>${aud(r.net_cashflow_cents)}</b></td></tr>
-          </tbody>
-        </table>`;
-      resultZone.appendChild(c1);
+      lastFinanceReport = fr;
+      renderFinanceReports(resultZone, fr, from, to);
 
       const c2 = document.createElement("div");
       c2.className = "card";
@@ -2079,6 +2121,98 @@ async function renderReports(root) {
   }
   btn.addEventListener("click", loadReport);
   loadReport();
+}
+
+// ---------- BÁO CÁO TÀI CHÍNH (VND) ----------
+let lastFinanceReport = null;
+const EXPENSE_TYPE_LABELS = { transfer_fee: "Transfer fee 5% (Ecofree pays)", vat: "VAT 5% (GTGT)", pit: "Personal income tax 2% (TNCN)" };
+function vndCell(v) { return v === null || v === undefined ? "<span class='badge warn'>No rate</span>" : formatVND(v); }
+function rateCell(r) { return r ? Number(r).toLocaleString("vi-VN") : "—"; }
+// Bảng có dòng tổng phụ theo nhóm (KH / NV) + dòng tổng cuối
+function groupedTable(headers, rows, groupKey, groupLabel, cells, totalCols) {
+  const n = headers.length;
+  let html = `<table><thead><tr>${headers.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>`;
+  const groups = groupKey ? [...new Set(rows.map(r => r[groupKey]))] : [null];
+  groups.forEach(g => {
+    const gr = groupKey ? rows.filter(r => r[groupKey] === g) : rows;
+    html += gr.map(r => `<tr>${cells(r).map(c => `<td>${c}</td>`).join("")}</tr>`).join("");
+    if (groupKey) html += `<tr style="background:var(--accent-soft);font-weight:600;"><td colspan="${n - totalCols.length}">${tr(groupLabel)}: ${g || "—"}</td>${totalCols.map(f => `<td class="money">${f(gr)}</td>`).join("")}</tr>`;
+  });
+  html += `<tr style="border-top:2px solid var(--text);font-weight:700;"><td colspan="${n - totalCols.length}">${tr("GRAND TOTAL")}</td>${totalCols.map(f => `<td class="money">${f(rows)}</td>`).join("")}</tr>`;
+  return html + "</tbody></table>";
+}
+const sumBy = (k) => (arr) => arr.reduce((s, x) => s + (x[k] || 0), 0);
+function renderFinanceReports(zone, fr, from, to) {
+  const period = `${fmtDate(from)} → ${fmtDate(to)}`;
+  const t = fr.totals;
+  if (t.missing_rates > 0) zone.appendChild(warnCard(`${t.missing_rates} transaction(s) in this period have no exchange rate yet, so they are NOT included in the VND totals. Add the rate via Edit on the Invoices / Staff Payouts tab.`));
+
+  const card = (title, body, note) => {
+    const c = document.createElement("div"); c.className = "card";
+    c.innerHTML = `<h2>${title} (${period})</h2>${note ? `<p style="font-size:13px;color:var(--text-soft);margin:-6px 0 12px;">${note}</p>` : ""}<div class="table-scroll">${body}</div>`;
+    zone.appendChild(c);
+  };
+  const empty = "<div class='empty'>No data in this period.</div>";
+  const hrs = (r) => `<span class="money">${r.hours ? fmtHours(r.hours) : "—"}</span>`;
+  const totH = (arr) => fmtHours(sumBy("hours")(arr));
+  const totA = (arr) => aud(sumBy("aud_cents")(arr));
+  const totV = (arr) => formatVND(sumBy("vnd")(arr));
+
+  // 4) Tóm tắt — đặt lên đầu để xem nhanh
+  const sumCard = document.createElement("div"); sumCard.className = "card";
+  sumCard.innerHTML = `<h2>💰 Company Net After Costs (${period})</h2>
+    <table><thead><tr><th>Item</th><th>AUD</th><th>VND (per-transaction rate)</th></tr></thead><tbody>
+      <tr><td>(1) Received from clients</td><td class="money">${aud(t.received_aud)}</td><td class="money">${formatVND(t.received_vnd)}</td></tr>
+      <tr><td>(2) Paid to staff</td><td class="money">− ${aud(t.staff_aud)}</td><td class="money">− ${formatVND(t.staff_vnd)}</td></tr>
+      <tr><td>(3) Costs (transfer fees + taxes)</td><td class="money">− ${aud(t.expense_aud)}</td><td class="money">− ${formatVND(t.expense_vnd)}</td></tr>
+      <tr style="border-top:2px solid var(--text);font-weight:700;"><td>Company keeps = (1) − (2) − (3)</td><td class="money">${aud(t.company_aud)}</td><td class="money">${formatVND(t.company_vnd)}</td></tr>
+    </tbody></table>
+    <p style="font-size:13px;color:var(--text-soft);margin:10px 0 0;">Cash basis: counts money actually received and paid within the selected period.</p>`;
+  zone.appendChild(sumCard);
+
+  card("📥 1. Payments Received from Clients",
+    fr.receipts.length ? groupedTable(["Date Received", "Client", "Project", "Invoice", "Hours", "Amount (AUD)", "Rate", "Amount (VND)"], fr.receipts, "client", "Client total",
+      r => [fmtDate(r.date), r.client, r.project || "—", `<a href="#" class="link" data-goto-invoice="${r.invoice_id}">${r.invoice_code}</a>`, hrs(r), `<span class="money">${aud(r.aud_cents)}</span>`, rateCell(r.rate), `<span class="money">${vndCell(r.vnd)}</span>`],
+      [totH, totA, () => "", totV]) : empty);
+
+  card("📤 2. Payments to Staff",
+    fr.staff_payments.length ? groupedTable(["Date Paid", "Staff (Nickname)", "Client – Project", "Hours", "Amount Paid (AUD)", "Rate", "Amount Paid (VND)"], fr.staff_payments, "staff", "Staff total",
+      r => [fmtDate(r.date), r.staff, `${r.client} – ${r.project || "—"}`, hrs(r), `<span class="money">${aud(r.aud_cents)}</span>`, rateCell(r.rate), `<span class="money">${vndCell(r.vnd)}</span>`],
+      [totH, totA, () => "", totV]) : empty);
+
+  const exp = fr.expenses.map(e => ({ ...e, type_label: tr(EXPENSE_TYPE_LABELS[e.type]) }));
+  card("🧾 3. Costs: Transfer Fees & Taxes",
+    exp.length ? groupedTable(["Date", "Cost Type", "Client / Staff", "Project", "Base (AUD)", "Cost (AUD)", "Rate", "Cost (VND)"], exp, "type_label", "Subtotal",
+      r => [fmtDate(r.date), r.type_label, r.party, r.project || "—", `<span class="money">${aud(r.base_cents)}</span>`, `<span class="money">${aud(r.aud_cents)}</span>`, rateCell(r.rate), `<span class="money">${vndCell(r.vnd)}</span>`],
+      [totA, () => "", totV]) : empty,
+    "Transfer fee: 5% of the amount received, only for jobs where Ecofree pays the fee (dated on the receipt day). VAT 5% + PIT 2%: the 7% withheld from staff pay, remitted by the company (dated on the staff payment day).");
+
+  const xbtn = document.createElement("button"); xbtn.className = "ghost"; xbtn.textContent = "📊 Download these reports (Excel)";
+  xbtn.style.marginBottom = "20px";
+  xbtn.onclick = () => { try { exportFinanceExcel(fr, from, to); toast("Excel file downloaded."); } catch (err) { toast(err.message, true); } };
+  zone.appendChild(xbtn);
+}
+// Xuất 4 báo cáo ra Excel (mỗi báo cáo 1 sheet, số tiền là số thật có dấu phẩy hàng nghìn)
+function exportFinanceExcel(fr, from, to) {
+  const wb = XLSX.utils.book_new();
+  const vnd = (v) => v === null || v === undefined ? "" : v;
+  XLSX.utils.book_append_sheet(wb, sheetOrPlaceholder(fr.receipts.map(r => ({
+    "Date Received": xDate(r.date), Client: r.client, Project: r.project || "", Invoice: r.invoice_code, Hours: r.hours || 0,
+    "Amount (AUD)": money(r.aud_cents), "Rate (AUD/VND)": r.rate || "", "Amount (VND)": vnd(r.vnd) }))), "1 Client Receipts");
+  XLSX.utils.book_append_sheet(wb, sheetOrPlaceholder(fr.staff_payments.map(r => ({
+    "Date Paid": xDate(r.date), Staff: r.staff, "Client – Project": `${r.client} – ${r.project || ""}`, Hours: r.hours || 0,
+    "Amount Paid (AUD)": money(r.aud_cents), "Rate (AUD/VND)": r.rate || "", "Amount Paid (VND)": vnd(r.vnd) }))), "2 Staff Payments");
+  XLSX.utils.book_append_sheet(wb, sheetOrPlaceholder(fr.expenses.map(r => ({
+    Date: xDate(r.date), "Cost Type": EXPENSE_TYPE_LABELS[r.type], "Client / Staff": r.party, Project: r.project || "",
+    "Base (AUD)": money(r.base_cents), "Cost (AUD)": money(r.aud_cents), "Rate (AUD/VND)": r.rate || "", "Cost (VND)": vnd(r.vnd) }))), "3 Costs");
+  const t = fr.totals;
+  XLSX.utils.book_append_sheet(wb, sheetOrPlaceholder([
+    { Item: "(1) Received from clients", "Amount (AUD)": money(t.received_aud), "Amount (VND)": t.received_vnd },
+    { Item: "(2) Paid to staff", "Amount (AUD)": -money(t.staff_aud), "Amount (VND)": -t.staff_vnd },
+    { Item: "(3) Costs (transfer fees + taxes)", "Amount (AUD)": -money(t.expense_aud), "Amount (VND)": -t.expense_vnd },
+    { Item: "Company keeps = (1) - (2) - (3)", "Amount (AUD)": money(t.company_aud), "Amount (VND)": t.company_vnd },
+  ]), "4 Company Net");
+  XLSX.writeFile(wb, `ecofree-finance-${from}_to_${to}.xlsx`);
 }
 
 // ---------- HELPERS: FORM & UI ----------
