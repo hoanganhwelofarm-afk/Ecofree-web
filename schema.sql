@@ -106,7 +106,6 @@ CREATE TABLE orders (
   deadline              TEXT,
   staff_eta_date        TEXT, -- ngày NV báo sẽ hoàn thành (tổng Job)
   client_promised_date  TEXT, -- ngày Quản lý báo với KH (tổng Job)
-  actual_completion_date TEXT, -- ngày hoàn thành thực tế (tổng Job)
   estimated_hours       REAL,
   rate_estimated        REAL NOT NULL,
   total_amount_cents    INTEGER NOT NULL DEFAULT 0,      -- copy từ quotations.total_amount_cents lúc duyệt — dùng để kiểm soát không vượt báo giá
@@ -179,7 +178,6 @@ CREATE TABLE tasks (
   work_end              TEXT,
   staff_eta_date        TEXT, -- ngày NV báo sẽ hoàn thành task
   client_promised_date  TEXT, -- ngày Quản lý báo với KH
-  actual_completion_date TEXT, -- ngày hoàn thành thực tế
   client_rate_cents     INTEGER NOT NULL,
   staff_rate_cents      INTEGER NOT NULL,
   status                TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress','completed')),
