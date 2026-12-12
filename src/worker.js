@@ -106,6 +106,7 @@ async function handleApi(request, env, url) {
   if (resource === "create-job" && request.method === "POST") return createJobDirect(request, env);
   if (resource === "calc-payout" && request.method === "POST") return calcPayout(request, env);
   if (resource === "report" && request.method === "GET") return getReport(request, env, url);
+  if (resource === "finance-report" && request.method === "GET") return getFinanceReport(request, env, url);
   if (resource === "close-billing-cycle" && request.method === "POST") return closeBillingCycle(request, env);
   if (resource === "check-fixed-order-invoice" && request.method === "POST") return checkFixedOrderInvoice(request, env);
   if (resource === "invoice-detail" && request.method === "GET") return getInvoiceDetail(request, env, url);
@@ -523,6 +524,73 @@ async function getReport(request, env, url) {
     net_cashflow_cents: revenue.v - staffPaid.v - taxFund.v,
     bad_debt_list: badDebt.results
   });
+}
+
+// ================= BÁO CÁO TÀI CHÍNH (quy đổi VND theo tỷ giá TỪNG giao dịch) =================
+// 1) Nhận thanh toán từ KH: hóa đơn Đã thanh toán, lọc theo Ngày nhận tiền, tỷ giá = invoices.rate_actual
+// 2) Chi trả nhân viên: thù lao Đã chi, lọc theo Ngày chi, tỷ giá = payouts.rate_payout
+// 3) Chi phí: phí chuyển tiền 5% (đơn "Ecofree chịu phí") + thuế 7% đã giữ của NV = GTGT 5% + TNCN 2%
+// 4) Công ty còn lại = (1) − (2) − (3)
+function toVnd(cents, rate) { return rate ? Math.round((cents / 100) * rate) : null; }
+async function getFinanceReport(request, env, url) {
+  const from = url.searchParams.get("from"), to = url.searchParams.get("to");
+  if (!from || !to) return json({ error: "Thiếu khoảng thời gian (from, to)" }, 400);
+  const hoursOf = async (sql, ...args) => (await env.DB.prepare(sql).bind(...args).first()).h || 0;
+
+  // ---- 1. Thu từ khách hàng ----
+  const { results: invs } = await env.DB.prepare(
+    `SELECT i.*, o.project_name, o.contract_type, COALESCE(o.fee_mode, o.fee_payer, 'client') AS fee_mode, c.company_name
+     FROM invoices i JOIN orders o ON o.order_id = i.order_id JOIN clients c ON c.client_id = i.client_id
+     WHERE i.status = 'paid' AND i.paid_date BETWEEN ? AND ? ORDER BY c.company_name, i.paid_date`
+  ).bind(from, to).all();
+  const receipts = [], expenses = [];
+  for (const i of invs) {
+    const hours = i.contract_type === "hourly"
+      ? await hoursOf(`SELECT SUM(t.hours) AS h FROM tasks t JOIN billing_cycles bc ON bc.cycle_id = t.billing_cycle_id WHERE bc.invoice_id = ?`, i.invoice_id)
+      : await hoursOf(`SELECT SUM(hours) AS h FROM tasks WHERE order_id = ?`, i.order_id);
+    receipts.push({ date: i.paid_date, client: i.company_name, project: i.project_name, invoice_id: i.invoice_id, invoice_code: i.invoice_code,
+      hours, aud_cents: i.total_amount_cents, rate: i.rate_actual, vnd: toVnd(i.total_amount_cents, i.rate_actual) });
+    if (i.fee_mode === "ecofree") {
+      const fee = Math.round(i.total_amount_cents * 0.05);
+      expenses.push({ date: i.paid_date, type: "transfer_fee", party: i.company_name, project: i.project_name,
+        base_cents: i.total_amount_cents, aud_cents: fee, rate: i.rate_actual, vnd: toVnd(fee, i.rate_actual) });
+    }
+  }
+
+  // ---- 2. Chi trả nhân viên ----
+  const { results: pays } = await env.DB.prepare(
+    `SELECT p.*, s.nickname, s.full_name, o.project_name, o.contract_type, c.company_name
+     FROM payouts p JOIN staff s ON s.staff_id = p.staff_id JOIN orders o ON o.order_id = p.order_id JOIN clients c ON c.client_id = o.client_id
+     WHERE p.status = 'paid' AND p.payout_date BETWEEN ? AND ? ORDER BY COALESCE(s.nickname, s.full_name), p.payout_date`
+  ).bind(from, to).all();
+  const staffPayments = [];
+  for (const p of pays) {
+    const hours = p.contract_type === "hourly" && p.invoice_id
+      ? await hoursOf(`SELECT SUM(t.hours) AS h FROM tasks t JOIN billing_cycles bc ON bc.cycle_id = t.billing_cycle_id WHERE bc.invoice_id = ? AND t.staff_id = ?`, p.invoice_id, p.staff_id)
+      : await hoursOf(`SELECT SUM(hours) AS h FROM tasks WHERE order_id = ? AND staff_id = ?`, p.order_id, p.staff_id);
+    const staffName = p.nickname || p.full_name;
+    staffPayments.push({ date: p.payout_date, staff: staffName, client: p.company_name, project: p.project_name, hours,
+      aud_cents: p.net_amount_cents, rate: p.rate_payout, vnd: p.net_amount_vnd ?? toVnd(p.net_amount_cents, p.rate_payout) });
+    if (p.tax_withheld_cents > 0) { // 7% đã giữ lại = GTGT 5% + TNCN 2% (tính trên số tiền trước thuế)
+      const base = p.net_amount_cents + p.tax_withheld_cents;
+      const vat = Math.round(base * 0.05), pit = p.tax_withheld_cents - vat;
+      expenses.push({ date: p.payout_date, type: "vat", party: staffName, project: p.project_name, base_cents: base, aud_cents: vat, rate: p.rate_payout, vnd: toVnd(vat, p.rate_payout) });
+      expenses.push({ date: p.payout_date, type: "pit", party: staffName, project: p.project_name, base_cents: base, aud_cents: pit, rate: p.rate_payout, vnd: toVnd(pit, p.rate_payout) });
+    }
+  }
+  expenses.sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+
+  const sum = (arr, k) => arr.reduce((s, x) => s + (x[k] || 0), 0);
+  const missing = (arr) => arr.filter((x) => x.vnd === null).length;
+  const totals = {
+    received_aud: sum(receipts, "aud_cents"), received_vnd: sum(receipts, "vnd"),
+    staff_aud: sum(staffPayments, "aud_cents"), staff_vnd: sum(staffPayments, "vnd"),
+    expense_aud: sum(expenses, "aud_cents"), expense_vnd: sum(expenses, "vnd"),
+    missing_rates: missing(receipts) + missing(staffPayments) + missing(expenses),
+  };
+  totals.company_aud = totals.received_aud - totals.staff_aud - totals.expense_aud;
+  totals.company_vnd = totals.received_vnd - totals.staff_vnd - totals.expense_vnd;
+  return json({ from, to, receipts, staff_payments: staffPayments, expenses, totals });
 }
 
 async function calcPayout(request, env) {
