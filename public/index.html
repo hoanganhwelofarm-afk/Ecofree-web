@@ -79,6 +79,8 @@
   thead th{ position:sticky; top:0; z-index:2; background:var(--surface); box-shadow:inset 0 -1px 0 var(--border);}
   /* Bảng nhiều cột: chỉ cuộn ngang trên màn hình hẹp (cuộn ngang sẽ làm tiêu đề cột không dính được) */
   @media (max-width:900px){ .table-scroll{ overflow-x:auto; } }
+  a.link{ color:var(--accent); font-weight:600; text-decoration:underline; text-underline-offset:2px; cursor:pointer;}
+  tr.focus-row td{ background:var(--accent-soft) !important; }
   .date-stack{ font-size:12.5px; line-height:1.5; white-space:nowrap;}
   .date-stack .k{ color:var(--text-soft);}
   td{ padding:10px; border-bottom:1px solid var(--border); vertical-align:middle;}
@@ -241,9 +243,24 @@ const I18N_VI = {
     "Ghi chú (ghi chú giá dự án — sẽ chuyển sang Đơn hàng khi duyệt)",
   "Approve → Create Job": "Duyệt → Tạo đơn hàng",
   "Staff's Estimated Completion": "Ngày NV báo sẽ hoàn thành", "Date Promised to Client": "Ngày QL báo với KH",
-  "Actual Completion Date": "Ngày hoàn thành thực tế", "Completion Dates": "Mốc hoàn thành",
-  "Staff ETA": "NV báo", "Promised to Client": "Hẹn KH", "Actual Completion": "Thực tế",
+  "Completion Dates": "Mốc hoàn thành",
+  "Staff ETA": "NV báo", "Promised to Client": "Hẹn KH",
   "Status updated.": "Đã cập nhật trạng thái.",
+  "The Job was NOT updated because it already has a paid invoice.": "Đơn hàng KHÔNG được cập nhật vì đã có hóa đơn đã thanh toán.",
+  "Job and unpaid invoices updated too.": "Đơn hàng và hóa đơn chưa thanh toán cũng đã được cập nhật.",
+  "Unpaid invoices updated too.": "Hóa đơn chưa thanh toán cũng đã được cập nhật.",
+  "This quote's Job already has a PAID invoice — editing the quote here will NOT update the Job. Edit the Job directly on the Jobs tab.":
+    "Đơn hàng của báo giá này đã có hóa đơn ĐÃ THANH TOÁN — sửa báo giá ở đây sẽ KHÔNG cập nhật Đơn hàng. Hãy sửa trực tiếp ở tab Đơn hàng.",
+  "🔗 This quote is linked to its Job: saving will also update the Job and its unpaid invoices. (Contract Type can no longer be changed.)":
+    "🔗 Báo giá này đã liên kết với Đơn hàng: khi lưu, Đơn hàng và các hóa đơn chưa thanh toán cũng được cập nhật. (Không đổi được Hình thức hợp đồng.)",
+  "This quote has already been approved into a Job — the Contract Type can no longer be changed.": "Báo giá đã duyệt thành Đơn hàng — không đổi được Hình thức hợp đồng.",
+  "🔗 Linked: saving also updates the original Quote and this Job's unpaid invoices. Paid invoices are never changed.":
+    "🔗 Liên kết: khi lưu, Báo giá gốc và các hóa đơn chưa thanh toán của đơn này cũng được cập nhật. Hóa đơn đã thanh toán không bao giờ bị thay đổi.",
+  "🔗 Linked to Job — the Subtotal is calculated from the tasks in this progress claim and the 5% fee follows the Job's Transfer Fee setting. To change the amount, edit the tasks in the Job.":
+    "🔗 Liên kết với Đơn hàng — Tạm tính được tính từ các công việc trong đợt thanh toán này, phí 5% theo cài đặt Phí chuyển tiền của Đơn hàng. Muốn đổi số tiền, hãy sửa công việc trong Đơn hàng.",
+  "🔗 Linked to Job — changing the Subtotal here also updates the Job's (and Quote's) amount. The 5% fee follows the Job's Transfer Fee setting.":
+    "🔗 Liên kết với Đơn hàng — sửa Tạm tính ở đây sẽ cập nhật luôn giá trị Đơn hàng (và Báo giá). Phí 5% theo cài đặt Phí chuyển tiền của Đơn hàng.",
+  "Invoices:": "Hóa đơn:", "No invoices yet.": "Chưa có hóa đơn.", "Job:": "Đơn hàng:",
   "This quote has already been approved into a Job — its status can no longer be changed.": "Báo giá này đã được duyệt thành Đơn hàng — không thể đổi trạng thái nữa.",
   "To approve a quote, choose Approved in the Status list (this also creates the Job).": "Để duyệt báo giá, hãy chọn Đã duyệt ở cột Trạng thái (đồng thời tạo Đơn hàng).",
   "You need to add at least 1 Client before creating a Quote.": "Cần thêm ít nhất 1 khách hàng trước khi tạo báo giá.",
@@ -342,6 +359,8 @@ const I18N_VI = {
 const I18N_VI_PATTERNS = [
   [/^Edit Client: (.+)$/, "Sửa khách hàng: $1"], [/^Edit Staff: (.+)$/, "Sửa nhân viên: $1"],
   [/^Edit Quote: (.+)$/, "Sửa báo giá: $1"],
+  [/^This task is in Progress Claim #(\d+), whose invoice is already PAID — editing it will NOT change that invoice\.$/, "Công việc này thuộc đợt thanh toán #$1, hóa đơn đã THANH TOÁN — sửa ở đây sẽ KHÔNG thay đổi hóa đơn đó."],
+  [/^🔗 This task is in Progress Claim #(\d+) — saving will automatically update its unpaid invoice\.$/, "🔗 Công việc này thuộc đợt thanh toán #$1 — khi lưu, hóa đơn chưa thanh toán của đợt này sẽ tự cập nhật."],
   [/^Approve quote "(.*)" and create a Job\? Once approved, the status is locked\.$/s, "Duyệt báo giá \"$1\" và tạo Đơn hàng? Sau khi duyệt, trạng thái sẽ bị khóa."], [/^Edit Task: (.+)$/s, "Sửa công việc: $1"],
   [/^Edit Invoice: (.+)$/, "Sửa hóa đơn: $1"], [/^Job Details: (.+)$/, "Chi tiết đơn hàng: $1"],
   [/^Job created: (.*)$/, "Đã tạo đơn hàng: $1"], [/^Job #(\d+)(.*)$/, "Đơn hàng #$1$2"],
@@ -568,7 +587,6 @@ function fmtTimeFrame(start, end) {
 const COMPLETION_DATE_LABELS = [
   ["staff_eta_date", "Staff's Estimated Completion", "Staff ETA"],
   ["client_promised_date", "Date Promised to Client", "Promised to Client"],
-  ["actual_completion_date", "Actual Completion Date", "Actual Completion"],
 ];
 function completionDateFields(rec) {
   return COMPLETION_DATE_LABELS.map(([key, label]) => ({ key, label, type: "date", default: rec ? rec[key] : undefined }));
@@ -918,6 +936,35 @@ function renderStaff(root) {
   });
 }
 
+// ---------- LIÊN KẾT GIỮA CÁC TAB ----------
+let focusInvoiceId = null; // hóa đơn cần làm nổi bật khi mở tab Hóa đơn từ Đơn hàng
+function goToInvoice(id) { focusInvoiceId = id; editingRecord = null; filters.invoices = { q: "", status: "" }; currentTab = "invoices"; render(); }
+function goToJob(orderId) { selectedOrderId = orderId; editingRecord = null; showNewJobForm = false; currentTab = "orders"; render(); }
+const INVOICE_STATUS_LABELS = { delivered_pending: "Draft (Pending)", sent_within_terms: "Sent (Current)", overdue: "Overdue", paid: "Paid" };
+function invoiceLink(inv) {
+  if (!inv) return "—";
+  return `<a href="#" class="link" data-goto-invoice="${inv.invoice_id}">${inv.invoice_code}</a>` +
+    ` <span class="badge ${inv.status === "paid" ? "ok" : "muted"}">${INVOICE_STATUS_LABELS[inv.status] || inv.status}</span>`;
+}
+function jobLink(orderId) {
+  const o = cache.orders.find(x => x.order_id == orderId);
+  return o ? `<a href="#" class="link" data-goto-job="${o.order_id}">${o.project_name || "Job #" + o.order_id}</a>` : "—";
+}
+// Bấm vào link ở bất kỳ đâu trên trang -> chuyển tab
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("[data-goto-invoice],[data-goto-job]");
+  if (!a) return;
+  e.preventDefault();
+  if (a.dataset.gotoInvoice) goToInvoice(parseInt(a.dataset.gotoInvoice));
+  else goToJob(parseInt(a.dataset.gotoJob));
+});
+function syncToast(base, sync) {
+  if (sync && sync.job_updated === false && sync.reason === "paid_invoice") return toast(base + " " + tr("The Job was NOT updated because it already has a paid invoice."), true);
+  if (sync && sync.job_updated) return toast(base + " " + tr("Job and unpaid invoices updated too."));
+  if (sync && sync.invoices_updated) return toast(base + " " + tr("Unpaid invoices updated too."));
+  toast(base);
+}
+
 // ---------- BÁO GIÁ ----------
 const QUOTE_STATUS_LABELS = { draft: "Draft", sent: "Sent", approved: "Approved", rejected: "Rejected" };
 // Tổng báo giá = Đơn giá × Số lượng (Trọn gói: số lượng = 1). Làm tròn tới cent.
@@ -960,13 +1007,22 @@ function applyPricing(data) {
   data.total_amount_cents = quoteTotalCents(data.unit_price_cents, data.quantity);
   if (!data.fee_mode) data.fee_mode = clientDefaultFeeMode(data.client_id);
 }
+// Báo giá đã duyệt / Đơn hàng: không đổi được Hình thức hợp đồng (task & hóa đơn đã dựa vào nó)
+function lockContractType(card) {
+  const sel = card.querySelector("form").elements.contract_type;
+  sel.disabled = true; sel.style.background = "#f1f1f1";
+}
 function renderQuotations(root) {
   if (cache.clients.length === 0) {
     root.appendChild(warnCard("You need to add at least 1 Client before creating a Quote."));
   }
   const editing = editingRecord && editingRecord.table === "quotations" ? cache.quotations.find(q => q.quotation_id === editingRecord.id) : null;
   if (editing && editing.status === "approved") {
-    root.appendChild(warnCard("This quote has already been approved into a Job — editing it here will NOT update the existing job. To change the job's figures, edit it directly on the Jobs tab."));
+    const job = cache.orders.find(o => o.quotation_id === editing.quotation_id);
+    const hasPaid = job && cache.invoices.some(i => i.order_id === job.order_id && i.status === "paid");
+    root.appendChild(hasPaid
+      ? warnCard("This quote's Job already has a PAID invoice — editing the quote here will NOT update the Job. Edit the Job directly on the Jobs tab.")
+      : infoNote("🔗 This quote is linked to its Job: saving will also update the Job and its unpaid invoices. (Contract Type can no longer be changed.)"));
   }
   // Đơn giá & Số lượng: báo giá cũ (trước khi có 2 ô này) -> Trọn gói lấy tổng làm đơn giá; Theo giờ để trống cho bạn nhập lại
   const legacyUnit = editing && editing.unit_price_cents == null && editing.contract_type === "fixed" ? editing.total_amount_cents : editing?.unit_price_cents;
@@ -979,8 +1035,8 @@ function renderQuotations(root) {
   ], async (data) => {
     applyPricing(data);
     if (editing) {
-      await api("/api/quotations?id=" + editing.quotation_id, "PUT", data);
-      toast("Quote updated."); editingRecord = null; render();
+      const res = await api("/api/quotations?id=" + editing.quotation_id, "PUT", data);
+      syncToast(tr("Quote updated."), res.sync); editingRecord = null; render();
     } else {
       data.status = "sent";
       await api("/api/quotations", "POST", data);
@@ -988,6 +1044,7 @@ function renderQuotations(root) {
     }
   }, null, { editing: !!editing, submitLabel: editing ? "Update" : "Save", onCancel: editing ? () => { editingRecord = null; render(); } : null });
   wireQuoteCalc(quoteCard);
+  if (editing && editing.status === "approved") lockContractType(quoteCard);
   root.appendChild(quoteCard);
 
   root.appendChild(filterBar("quotations", {
@@ -1149,26 +1206,34 @@ function renderOrders(root) {
   // Form sửa đơn hàng đặt NGAY dưới tiêu đề & tự cuộn tới, để bấm "Edit" là thấy ngay
   const editingOrder = editingRecord && editingRecord.table === "orders" && editingRecord.id === order.order_id;
   if (editingOrder) {
-    const editCard = formCard("Edit Job Details", [
+    const srcQ = cache.quotations.find(q => q.quotation_id === order.quotation_id) || {};
+    const priceRec = { contract_type: order.contract_type, fee_mode: order.fee_mode || order.fee_payer,
+      quantity: srcQ.quantity ?? order.estimated_hours, total_amount_cents: order.total_amount_cents };
+    const unitCents = srcQ.unit_price_cents ?? (order.contract_type === "fixed" ? order.total_amount_cents : null);
+    const fields = [
       { key: "project_name", label: "Project Name", type: "text", required: true, default: order.project_name },
-      { key: "total_amount_aud", label: "Quoted Amount (AUD)", type: "number", step:"0.01", default: fromCents(order.total_amount_cents) },
+      ...pricingFields(priceRec, unitCents),
       { key: "start_date", label: "Start Date", type: "date", default: order.start_date },
       { key: "deadline", label: "Handover Deadline", type: "date", default: order.deadline },
       ...completionDateFields(order),
-      { key: "estimated_hours", label: "Estimated Hours (used for bad-debt calculation)", type: "decimal", default: order.estimated_hours },
+    ];
+    if (order.contract_type === "fixed") fields.push({ key: "estimated_hours", label: "Estimated Hours (used for bad-debt calculation)", type: "decimal", default: order.estimated_hours });
+    fields.push(
       { key: "rate_estimated", label: "Estimated Exchange Rate (AUD/VND)", type: "number", step:"0.01", default: order.rate_estimated },
       { key: "status", label: "Status", type: "select", options: ["in_progress","completed"], labels:{in_progress:"In Progress",completed:"Completed"}, default: order.status },
       { key: "notes", label: "Notes", type: "textarea", default: order.notes },
-    ], async (data) => {
-      if (data.total_amount_aud !== undefined) data.total_amount_cents = toCents(data.total_amount_aud);
-      delete data.total_amount_aud;
+    );
+    const editCard = formCard("Edit Job Details", fields, async (data) => {
+      data.contract_type = order.contract_type; data.client_id = order.client_id;
+      applyPricing(data); // Đơn giá × Số giờ -> Tổng, giống Báo giá
+      delete data.contract_type; delete data.client_id;
       if (data.notes === undefined) data.notes = ""; // cho phép xóa trắng ghi chú
       keepClearedDates(data);
-      // Chuyển sang Hoàn thành mà chưa có ngày hoàn thành thực tế -> tự điền hôm nay
-      if (data.status === "completed" && !data.actual_completion_date) data.actual_completion_date = todayISO();
-      await api("/api/orders?id=" + order.order_id, "PUT", data);
-      toast("Job updated."); editingRecord = null; render();
+      const res = await api("/api/orders?id=" + order.order_id, "PUT", data);
+      syncToast(tr("Job updated."), res.sync); editingRecord = null; render();
     }, null, { editing: true, submitLabel: "Update", onCancel: () => { editingRecord = null; render(); } });
+    wireQuoteCalc(editCard); lockContractType(editCard);
+    editCard.insertBefore(infoNote("🔗 Linked: saving also updates the original Quote and this Job's unpaid invoices. Paid invoices are never changed."), editCard.querySelector("form"));
     root.appendChild(editCard);
     setTimeout(() => editCard.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   }
@@ -1180,6 +1245,7 @@ function renderOrders(root) {
     : cache.order_staff_payout.filter(x => x.order_id === order.order_id).reduce((s, x) => s + x.fixed_amount_cents, 0);
   const pct = quotedTotal > 0 ? Math.round((usedTotal / quotedTotal) * 100) : 0;
   const overBudget = quotedTotal > 0 && usedTotal > quotedTotal;
+  const jobInvoices = cache.invoices.filter(i => i.order_id === order.order_id);
   const budgetCard = document.createElement("div");
   budgetCard.className = "card";
   budgetCard.style.borderColor = overBudget ? "var(--danger)" : "var(--border)";
@@ -1190,7 +1256,9 @@ function renderOrders(root) {
         <div class="money" style="font-size:16px;font-weight:600;${overBudget?'color:var(--danger);':''}">${aud(usedTotal)} (${pct}%)</div></div>
     </div>
     ${overBudget ? "<div class='badge danger'>⚠️ Exceeds the quoted amount!</div>" : ""}
-    ${order.notes ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:13.5px;"><b>Notes:</b> ${order.notes}</div>` : ""}`;
+    ${order.notes ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:13.5px;"><b>Notes:</b> ${order.notes}</div>` : ""}
+    <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:13.5px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+      <b>Invoices:</b> ${jobInvoices.length ? jobInvoices.map(invoiceLink).join(" &nbsp; ") : "<span style='color:var(--text-soft);'>No invoices yet.</span>"}</div>`;
   root.appendChild(budgetCard);
 
   if (order.contract_type === "fixed") renderFixedOrderDetail(root, order);
@@ -1286,7 +1354,11 @@ function renderTaskTrackerSection(root, order, opts) {
   }
 
   if (editingTask && editingTask.billing_cycle_id) {
-    root.appendChild(warnCard(`This task is already included in Progress Claim #${editingTask.billing_cycle_id}. Editing it here will NOT update the invoice already generated from that claim — you'll need to edit the invoice directly on the Invoices tab if needed.`));
+    const cyc = cache.billing_cycles.find(c => c.cycle_id === editingTask.billing_cycle_id);
+    const inv = cyc && cache.invoices.find(i => i.invoice_id === cyc.invoice_id);
+    root.appendChild(inv && inv.status === "paid"
+      ? warnCard(`This task is in Progress Claim #${editingTask.billing_cycle_id}, whose invoice is already PAID — editing it will NOT change that invoice.`)
+      : infoNote(`🔗 This task is in Progress Claim #${editingTask.billing_cycle_id} — saving will automatically update its unpaid invoice.`));
   }
 
   root.appendChild(formCard(editingTask ? "Edit Task: " + editingTask.task_name : "Add New Task", fields, async (data) => {
@@ -1297,7 +1369,6 @@ function renderTaskTrackerSection(root, order, opts) {
       if (data.work_start === undefined) data.work_start = "";
       if (data.work_end === undefined) data.work_end = "";
       keepClearedDates(data);
-      if (data.status === "completed" && !data.actual_completion_date) data.actual_completion_date = todayISO();
     }
     if (showRates) {
       data.client_rate_cents = toCents(data.client_rate_aud); delete data.client_rate_aud;
@@ -1345,9 +1416,7 @@ function renderTaskTrackerSection(root, order, opts) {
       const doneId = e.target.getAttribute("data-donetask");
       const editId = e.target.getAttribute("data-edittask");
       if (doneId) {
-        const t = cache.tasks.find(x => x.task_id == doneId);
         const body = { status: "completed" };
-        if (t && !t.actual_completion_date) body.actual_completion_date = todayISO(); // tự ghi ngày hoàn thành thực tế
         try { await api("/api/tasks?id=" + doneId, "PUT", body); toast("Marked complete."); render(); }
         catch (err) { toast(err.message, true); }
       }
@@ -1395,7 +1464,7 @@ function renderHourlyOrderDetail(root, order) {
       <td>#${c.cycle_id}</td><td>${fmtDate(c.period_start)} → ${fmtDate(c.period_end)}</td>
       <td class="money">${aud(c.total_client_amount_cents)}</td>
       <td class="money">${aud(c.total_staff_amount_cents)}</td>
-      <td>${c.invoice_id ? "<span class='badge ok'>Invoice #"+c.invoice_id+" created</span>" : "<span class='badge warn'>No invoice yet</span>"}</td>
+      <td>${c.invoice_id ? invoiceLink(cache.invoices.find(i => i.invoice_id === c.invoice_id)) : "<span class='badge warn'>No invoice yet</span>"}</td>
     </tr>`).join("");
     cyclesCard.innerHTML += `<table><thead><tr><th>Claim #</th><th>Period</th><th>Client Amount</th><th>Staff Amount</th><th>Invoice</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
@@ -1411,7 +1480,13 @@ function renderInvoices(root) {
     root.appendChild(infoNote("ℹ️ Invoices are no longer created manually here — they're auto-generated when you submit a Progress Claim (Hourly jobs) or mark all staff Complete (Fixed Price jobs) on the Jobs tab. Just review, set the Sent Date, and export the PDF."));
   } else {
     root.appendChild(warnCard("Editing an existing invoice. If you change the Status to 'Paid' here, the system will still auto-generate the matching Staff Payout, just like using the 'Mark as Paid' button."));
-    root.appendChild(formCard("Edit Invoice: " + editing.invoice_code, [
+    const invOrder = cache.orders.find(o => o.order_id === editing.order_id);
+    if (invOrder && editing.status !== "paid") {
+      root.appendChild(infoNote(invOrder.contract_type === "hourly"
+        ? "🔗 Linked to Job — the Subtotal is calculated from the tasks in this progress claim and the 5% fee follows the Job's Transfer Fee setting. To change the amount, edit the tasks in the Job."
+        : "🔗 Linked to Job — changing the Subtotal here also updates the Job's (and Quote's) amount. The 5% fee follows the Job's Transfer Fee setting."));
+    }
+    const invCard = formCard("Edit Invoice: " + editing.invoice_code, [
       { key: "invoice_code", label: "Invoice Code", type: "text", required: true, default: editing.invoice_code },
       { key: "base_amount_aud", label: "Subtotal (AUD)", type: "number", step:"0.01", default: fromCents(editing.base_amount_cents) },
       { key: "transfer_fee_aud", label: "Additional Transfer Fee (AUD)", type: "number", step:"0.01", default: fromCents(editing.transfer_fee_cents) },
@@ -1434,7 +1509,17 @@ function renderInvoices(root) {
       await api("/api/invoices?id=" + editing.invoice_id, "PUT", data);
       toast("Invoice updated."); editingRecord = null; render();
     }, [{ key: "reminder_sent", label: "Day-7 reminder sent", checked: editing.reminder_sent }],
-    { editing: true, submitLabel: "Update", onCancel: () => { editingRecord = null; render(); } }));
+    { editing: true, submitLabel: "Update", onCancel: () => { editingRecord = null; render(); } });
+    if (invOrder && editing.status !== "paid") { // số tiền tự tính -> chỉ xem
+      const f = invCard.querySelector("form").elements;
+      const ro = [f.transfer_fee_aud]; if (invOrder.contract_type === "hourly") ro.push(f.base_amount_aud);
+      ro.forEach(el => { el.readOnly = true; el.style.background = "#f1f1f1"; });
+      const jobLine = document.createElement("div");
+      jobLine.style.cssText = "margin:-4px 0 12px;font-size:13.5px;";
+      jobLine.innerHTML = `<b>Job:</b> ${jobLink(invOrder.order_id)}`;
+      invCard.insertBefore(jobLine, invCard.querySelector("form"));
+    }
+    root.appendChild(invCard);
   }
 
   root.appendChild(filterBar("invoices", {
@@ -1457,7 +1542,7 @@ function renderInvoices(root) {
     card.innerHTML += "<div class='empty'>No invoices match your filter.</div>";
   } else {
     const tbl = document.createElement("table");
-    tbl.innerHTML = "<thead><tr><th>Code</th><th>Client</th><th>Total</th><th>Sent</th><th>Due</th><th>Status</th><th></th></tr></thead>";
+    tbl.innerHTML = "<thead><tr><th>Code</th><th>Job</th><th>Client</th><th>Total</th><th>Sent</th><th>Due</th><th>Status</th><th></th></tr></thead>";
     const tbody = document.createElement("tbody");
     list.forEach(i => {
       const tr = document.createElement("tr");
@@ -1468,7 +1553,8 @@ function renderInvoices(root) {
       const d = daysBetween(i.sent_date);
       const remindBadge = (!i.reminder_sent && d !== null && d >= 7 && i.status !== "paid") ? " <span class='badge warn'>Reminder Due</span>" : "";
       const payBtn = i.status !== "paid" ? `<button class="ghost" data-pay="${i.invoice_id}">Mark as Paid</button>` : "";
-      tr.innerHTML = `<td>${i.invoice_code}</td><td>${clientName(i.client_id)}</td>
+      if (focusInvoiceId === i.invoice_id) tr.className = "focus-row";
+      tr.innerHTML = `<td>${i.invoice_code}</td><td>${jobLink(i.order_id)}</td><td>${clientName(i.client_id)}</td>
         <td class="money">${aud(i.total_amount_cents)}</td><td>${fmtDate(i.sent_date)}</td><td>${fmtDate(i.due_date)}</td>
         <td>${statusBadge}${remindBadge}</td>
         <td class="actions-cell">${payBtn}<button class="ghost" data-edit="${i.invoice_id}">Edit</button><button class="ghost" data-pdf="${i.invoice_id}">📄 Preview PDF</button></td>`;
@@ -1495,6 +1581,11 @@ function renderInvoices(root) {
     card.appendChild(tbl);
   }
   root.appendChild(card);
+  if (focusInvoiceId) { // mở từ Đơn hàng -> cuộn tới & tô sáng hóa đơn đó
+    const row = card.querySelector("tr.focus-row");
+    if (row) setTimeout(() => row.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+    focusInvoiceId = null;
+  }
 }
 
 // Thông tin cố định — chỉnh trực tiếp ở đây nếu cần thay đổi sau này
@@ -1510,7 +1601,7 @@ const BANK_INFO = {
   bankAddress: "57 Ly Thuong Kiet, Hoan Kiem District, Hanoi, Vietnam",
   accountNumber: "10001017376",
   swift: "TPBVVNVX",
-  branch: "TBBANK QUAN 4",
+  branch: "TPBANK QUAN 4",
   currency: "AUD",
 };
 const NOTES_TEXT = [
@@ -1519,6 +1610,10 @@ const NOTES_TEXT = [
   "If you have any questions regarding this invoice, please feel free to contact me.",
 ];
 
+// Số tiền trên PDF: có dấu phẩy ngăn cách hàng nghìn, 2 số lẻ — VD $5,775.00
+function pdfMoney(cents) {
+  return "$" + ((cents || 0) / 100).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
 async function buildInvoiceDoc(invoiceId) {
   const d = await api("/api/invoice-detail?id=" + invoiceId);
   const inv = d.invoice;
@@ -1526,7 +1621,7 @@ async function buildInvoiceDoc(invoiceId) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
 
   const L = 14, R = 196;
-  const LABEL_X = L, VALUE_X = 45;
+  const LABEL_X = L, VALUE_X = 52; // đủ chỗ cho nhãn dài "Account Holder Name"
   let y = 20;
 
   function row(label, value, opts) {
@@ -1565,13 +1660,14 @@ async function buildInvoiceDoc(invoiceId) {
   row("Email", d.client_email);
   if (d.project_name) row("Project", d.project_name);
 
-  // ---- Bảng công việc: No | Description | Hour | Price($) | Amount($) ----
+  // ---- Bảng công việc: No | Project | Description | Hour | Price($) | Amount($) ----
   y += 4;
-  const colNo = L, colDesc = L + 10, colHour = 130, colPrice = 158, colAmount = R;
+  const colNo = L, colProj = L + 9, colDesc = L + 50, colHour = 138, colPrice = 163, colAmount = R;
   doc.setFillColor(240, 240, 240);
   doc.rect(L, y - 5, R - L, 7.5, "F");
   doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(60);
   doc.text("No", colNo, y);
+  doc.text("Project", colProj, y);
   doc.text("Description", colDesc, y);
   doc.text("Hour", colHour, y, { align: "right" });
   doc.text("Price($)", colPrice, y, { align: "right" });
@@ -1580,22 +1676,25 @@ async function buildInvoiceDoc(invoiceId) {
 
   doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(0);
   d.line_items.forEach((li, idx) => {
-    // Tên task dài tự xuống dòng (không còn bị cắt "..."), sang trang mới nếu hết chỗ
-    const lines = doc.splitTextToSize(String(li.task_name || "-"), colHour - colDesc - 18);
-    if (y + lines.length * 4.5 > 280) { doc.addPage(); y = 20; }
+    // Chữ dài tự xuống dòng (không bị cắt "..."), sang trang mới nếu hết chỗ
+    const projLines = doc.splitTextToSize(String(d.project_name || "-"), colDesc - colProj - 4);
+    const lines = doc.splitTextToSize(String(li.task_name || "-"), colHour - colDesc - 14);
+    const n = Math.max(lines.length, projLines.length);
+    if (y + n * 4.5 > 280) { doc.addPage(); y = 20; }
     doc.text(String(idx + 1), colNo, y);
+    doc.text(projLines, colProj, y);
     doc.text(lines, colDesc, y);
     doc.text(li.hours !== null && li.hours !== undefined ? fmtHours(li.hours) : "-", colHour, y, { align: "right" });
-    doc.text(li.rate_cents !== null && li.rate_cents !== undefined ? "$" + (li.rate_cents/100).toFixed(2) : "-", colPrice, y, { align: "right" });
-    doc.text("$" + (li.amount_cents/100).toFixed(2), colAmount, y, { align: "right" });
-    y += 6.5 + (lines.length - 1) * 4.5;
+    doc.text(li.rate_cents !== null && li.rate_cents !== undefined ? pdfMoney(li.rate_cents) : "-", colPrice, y, { align: "right" });
+    doc.text(pdfMoney(li.amount_cents), colAmount, y, { align: "right" });
+    y += 6.5 + (n - 1) * 4.5;
   });
   if (y > 200) { doc.addPage(); y = 20; } // chừa chỗ cho Tổng tiền + Thông tin ngân hàng
 
   // Phí chuyển đổi (chỉ hiện nếu > 0, theo đúng logic Khách hàng chịu phí)
   if (inv.transfer_fee_cents > 0) {
     doc.text("Transfer Fee (5%)", colDesc, y);
-    doc.text("$" + (inv.transfer_fee_cents/100).toFixed(2), colAmount, y, { align: "right" });
+    doc.text(pdfMoney(inv.transfer_fee_cents), colAmount, y, { align: "right" });
     y += 6.5;
   }
 
@@ -1604,7 +1703,7 @@ async function buildInvoiceDoc(invoiceId) {
 
   doc.setFont("helvetica", "bold"); doc.setFontSize(12);
   doc.text("Total Amount", colDesc, y);
-  doc.text("$" + (inv.total_amount_cents/100).toFixed(2), colAmount, y, { align: "right" });
+  doc.text(pdfMoney(inv.total_amount_cents), colAmount, y, { align: "right" });
   y += 12;
 
   // ---- Bank deposit (thông tin cố định) ----
@@ -1677,7 +1776,20 @@ async function previewInvoicePDF(invoiceId) {
 // ---------- Xuất báo cáo Excel nhiều sheet (chỉ đọc dữ liệu, không thay đổi gì) ----------
 function sheetOrPlaceholder(rows) {
   // dateNF: ô ngày trong Excel hiển thị dd/mm/yyyy nhưng vẫn là ngày thật (sắp xếp/lọc được)
-  return rows.length > 0 ? XLSX.utils.json_to_sheet(rows, { dateNF: "dd/mm/yyyy" }) : XLSX.utils.json_to_sheet([{ Info: "No data yet" }]);
+  if (rows.length === 0) return XLSX.utils.json_to_sheet([{ Info: "No data yet" }]);
+  const ws = XLSX.utils.json_to_sheet(rows, { dateNF: "dd/mm/yyyy" });
+  // Cột tiền (tiêu đề có "AUD"/"VND"): hiển thị có dấu phẩy hàng nghìn, vẫn là số thật để cộng trừ
+  const headers = Object.keys(rows[0]);
+  const range = XLSX.utils.decode_range(ws["!ref"]);
+  headers.forEach((h, c) => {
+    if (!/AUD|VND/.test(h)) return;
+    const fmt = /VND/.test(h) && !/AUD\/VND/.test(h) ? "#,##0" : "#,##0.00";
+    for (let r = 1; r <= range.e.r; r++) {
+      const cell = ws[XLSX.utils.encode_cell({ r, c })];
+      if (cell && cell.t === "n") cell.z = fmt;
+    }
+  });
+  return ws;
 }
 function xDate(iso) {
   const m = iso && String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -1724,8 +1836,7 @@ function exportExcelReport() {
     Type: o.contract_type === "fixed" ? "Fixed Price" : "Hourly",
     "Quoted Amount (AUD)": money(o.total_amount_cents),
     "Start Date": xDate(o.start_date), Deadline: xDate(o.deadline),
-    "Staff ETA": xDate(o.staff_eta_date), "Promised to Client": xDate(o.client_promised_date),
-    "Actual Completion": xDate(o.actual_completion_date), Status: o.status,
+    "Staff ETA": xDate(o.staff_eta_date), "Promised to Client": xDate(o.client_promised_date), Status: o.status,
   }));
   XLSX.utils.book_append_sheet(wb, sheetOrPlaceholder(jobsRows), "Jobs");
 
@@ -1752,7 +1863,6 @@ function exportExcelReport() {
     "Time Frame Start": xDate(t.work_start ? t.work_start.slice(0, 10) : ""),
     "Time Frame End": xDate(t.work_end ? t.work_end.slice(0, 10) : ""),
     "Staff ETA": xDate(t.staff_eta_date), "Promised to Client": xDate(t.client_promised_date),
-    "Actual Completion": xDate(t.actual_completion_date),
     Hours: t.hours ?? "",
     "Client Rate (AUD/hr)": t.client_rate_cents ? money(t.client_rate_cents) : "",
     "Staff Rate (AUD/hr)": t.staff_rate_cents ? money(t.staff_rate_cents) : "",
