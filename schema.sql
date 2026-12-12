@@ -78,11 +78,13 @@ CREATE TABLE quotations (
   client_id             INTEGER NOT NULL REFERENCES clients(client_id),
   project_name          TEXT NOT NULL,
   created_date          TEXT NOT NULL DEFAULT (date('now')),
-  valid_until           TEXT,
+  valid_until           TEXT, -- không còn dùng trên giao diện
   contract_type         TEXT NOT NULL CHECK (contract_type IN ('fixed','hourly')),
   fee_payer             TEXT CHECK (fee_payer IN ('client','ecofree')), -- lịch sử, không dùng nữa
   fee_mode               TEXT, -- 'client' | 'ecofree' | 'none' (không có phí)
-  total_amount_cents    INTEGER NOT NULL DEFAULT 0,
+  total_amount_cents    INTEGER NOT NULL DEFAULT 0, -- = đơn giá × số lượng (tự tính trên giao diện)
+  unit_price_cents      INTEGER, -- đơn giá: 1 giờ (Theo giờ) hoặc 1 hợp đồng (Trọn gói)
+  quantity              REAL, -- số giờ báo giá (Theo giờ) hoặc 1 (Trọn gói)
   notes                 TEXT,
   status                TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','sent','approved','rejected')),
   is_direct             INTEGER NOT NULL DEFAULT 0 -- 1 = báo giá ẩn, tự tạo khi lập Đơn hàng trực tiếp (không hiện ở tab Quotes)
@@ -102,6 +104,9 @@ CREATE TABLE orders (
   fee_mode               TEXT, -- 'client' | 'ecofree' | 'none' (không có phí)
   start_date            TEXT NOT NULL DEFAULT (date('now')),
   deadline              TEXT,
+  staff_eta_date        TEXT, -- ngày NV báo sẽ hoàn thành (tổng Job)
+  client_promised_date  TEXT, -- ngày Quản lý báo với KH (tổng Job)
+  actual_completion_date TEXT, -- ngày hoàn thành thực tế (tổng Job)
   estimated_hours       REAL,
   rate_estimated        REAL NOT NULL,
   total_amount_cents    INTEGER NOT NULL DEFAULT 0,      -- copy từ quotations.total_amount_cents lúc duyệt — dùng để kiểm soát không vượt báo giá
@@ -170,8 +175,11 @@ CREATE TABLE tasks (
   task_name             TEXT NOT NULL,
   staff_id              INTEGER NOT NULL REFERENCES staff(staff_id),
   hours                 REAL NOT NULL DEFAULT 0,
-  work_start            TEXT, -- khung thời gian làm (tham khảo): 'YYYY-MM-DD HH:MM'
+  work_start            TEXT, -- khung thời gian làm (tham khảo): 'YYYY-MM-DD' (dữ liệu cũ có thể kèm giờ)
   work_end              TEXT,
+  staff_eta_date        TEXT, -- ngày NV báo sẽ hoàn thành task
+  client_promised_date  TEXT, -- ngày Quản lý báo với KH
+  actual_completion_date TEXT, -- ngày hoàn thành thực tế
   client_rate_cents     INTEGER NOT NULL,
   staff_rate_cents      INTEGER NOT NULL,
   status                TEXT NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress','completed')),
