@@ -6,9 +6,9 @@ const TABLES = {
   clients: { pk: "client_id", columns: ["client_code","company_name","contact_person","email","phone","address","accountant_email","service_type","client_status","payment_terms_days","client_pays_fee_default","default_fee_mode"] },
   staff: { pk: "staff_id", columns: ["staff_code","full_name","nickname","role","bank_info","avg_hourly_rate_cents","management_fee_rate","management_fee_rate_pct","start_date","end_date","user_role","is_active"] },
   quotations: { pk: "quotation_id", columns: ["quotation_code","client_id","project_name","created_date","valid_until","contract_type","fee_payer","fee_mode","total_amount_cents","unit_price_cents","quantity","notes","status","is_direct"] },
-  orders: { pk: "order_id", columns: ["order_code","quotation_id","client_id","project_name","contract_type","fee_payer","fee_mode","start_date","deadline","estimated_hours","rate_estimated","total_amount_cents","notes","status"] },
+  orders: { pk: "order_id", columns: ["order_code","quotation_id","client_id","project_name","contract_type","fee_payer","fee_mode","start_date","deadline","estimated_hours","rate_estimated","total_amount_cents","notes","status","staff_eta_date","client_promised_date","actual_completion_date"] },
   order_staff_payout: { pk: "id", columns: ["order_id","staff_id","fixed_amount_cents","delivered_date","completed"] },
-  tasks: { pk: "task_id", columns: ["order_id","task_name","staff_id","hours","work_start","work_end","client_rate_cents","staff_rate_cents","status","billing_cycle_id"] },
+  tasks: { pk: "task_id", columns: ["order_id","task_name","staff_id","hours","work_start","work_end","staff_eta_date","client_promised_date","actual_completion_date","client_rate_cents","staff_rate_cents","status","billing_cycle_id"] },
   billing_cycles: { pk: "cycle_id", columns: ["order_id","period_start","period_end","total_client_amount_cents","total_staff_amount_cents","transfer_fee_cents","invoice_id"] },
   invoices: { pk: "invoice_id", columns: ["invoice_code","order_id","client_id","base_amount_cents","transfer_fee_cents","total_amount_cents","rate_actual","status","sent_date","due_date","reminder_sent","paid_date"] },
   payouts: { pk: "payout_id", columns: ["staff_id","order_id","invoice_id","case_type","gross_amount_cents","management_fee_cents","tax_withheld_cents","net_amount_cents","net_amount_vnd","rate_payout","payout_date","status"] }
@@ -45,8 +45,9 @@ const MIGRATIONS = {
   },
   staff: { management_fee_rate_pct: "REAL", start_date: "TEXT", end_date: "TEXT", nickname: "TEXT" },
   quotations: { fee_mode: "TEXT", notes: "TEXT", is_direct: "INTEGER NOT NULL DEFAULT 0", unit_price_cents: "INTEGER", quantity: "REAL" },
-  orders: { project_name: "TEXT", fee_mode: "TEXT", total_amount_cents: "INTEGER NOT NULL DEFAULT 0", notes: "TEXT" },
-  tasks: { work_start: "TEXT", work_end: "TEXT" },
+  orders: { project_name: "TEXT", fee_mode: "TEXT", total_amount_cents: "INTEGER NOT NULL DEFAULT 0", notes: "TEXT",
+    staff_eta_date: "TEXT", client_promised_date: "TEXT", actual_completion_date: "TEXT" },
+  tasks: { work_start: "TEXT", work_end: "TEXT", staff_eta_date: "TEXT", client_promised_date: "TEXT", actual_completion_date: "TEXT" },
 };
 let schemaReady = null;
 function ensureSchema(env) {
@@ -149,6 +150,17 @@ async function updateRecord(request, env, table, cfg, url) {
   const id = url.searchParams.get("id");
   if (!id) return json({ error: "Thiếu id để cập nhật" }, 400);
   const body = await request.json();
+  // Báo giá: chỉ được chuyển sang "Đã duyệt" qua /api/approve-quotation (để tự tạo Đơn hàng);
+  // báo giá đã duyệt thì khóa trạng thái (Đơn hàng đã dựa vào nó).
+  if (table === "quotations" && body.status !== undefined) {
+    const cur = await env.DB.prepare("SELECT status FROM quotations WHERE quotation_id = ?").bind(id).first();
+    if (cur && cur.status === "approved" && body.status !== "approved") {
+      return json({ error: "This quote has already been approved into a Job — its status can no longer be changed." }, 400);
+    }
+    if (body.status === "approved" && (!cur || cur.status !== "approved")) {
+      return json({ error: "To approve a quote, choose Approved in the Status list (this also creates the Job)." }, 400);
+    }
+  }
   const cols = cfg.columns.filter((c) => body[c] !== undefined);
   if (cols.length === 0) return json({ error: "Không có dữ liệu hợp lệ để cập nhật" }, 400);
   const setClause = cols.map((c) => `${c} = ?`).join(", ");
@@ -223,17 +235,23 @@ async function createJobDirect(request, env) {
   if (!client) return json({ error: "Không tìm thấy khách hàng" }, 404);
   const feeModeVal = b.fee_mode || client.default_fee_mode || (client.client_pays_fee_default ? "client" : "ecofree");
   const total = parseInt(b.total_amount_cents) || 0;
+  const qty = b.quantity === undefined || b.quantity === "" ? null : Number(b.quantity);
+  // Số giờ báo giá (Theo giờ) -> Số giờ dự kiến của Đơn hàng, giống luồng duyệt Báo giá
+  const estHours = b.estimated_hours ?? (b.contract_type === "hourly" ? qty : null);
 
   const qRes = await env.DB.prepare(
-    `INSERT INTO quotations (quotation_code, client_id, project_name, created_date, contract_type, fee_mode, total_amount_cents, notes, status, is_direct)
-     VALUES (?, ?, ?, COALESCE(?, date('now')), ?, ?, ?, ?, 'approved', 1)`
-  ).bind(genCode("Q"), b.client_id, b.project_name, nz(b.start_date), b.contract_type, feeModeVal, total, nz(b.notes)).run();
+    `INSERT INTO quotations (quotation_code, client_id, project_name, created_date, contract_type, fee_mode, total_amount_cents, unit_price_cents, quantity, notes, status, is_direct)
+     VALUES (?, ?, ?, COALESCE(?, date('now')), ?, ?, ?, ?, ?, ?, 'approved', 1)`
+  ).bind(genCode("Q"), b.client_id, b.project_name, nz(b.start_date), b.contract_type, feeModeVal, total,
+         nz(b.unit_price_cents), qty, nz(b.notes)).run();
 
   const oRes = await env.DB.prepare(
-    `INSERT INTO orders (order_code, quotation_id, client_id, project_name, contract_type, fee_mode, start_date, deadline, estimated_hours, rate_estimated, total_amount_cents, notes, status)
-     VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, date('now')), ?, ?, 1, ?, ?, 'in_progress')`
+    `INSERT INTO orders (order_code, quotation_id, client_id, project_name, contract_type, fee_mode, start_date, deadline,
+       staff_eta_date, client_promised_date, actual_completion_date, estimated_hours, rate_estimated, total_amount_cents, notes, status)
+     VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, date('now')), ?, ?, ?, ?, ?, 1, ?, ?, 'in_progress')`
   ).bind(genCode("JOB"), qRes.meta.last_row_id, b.client_id, b.project_name, b.contract_type, feeModeVal,
-         nz(b.start_date), nz(b.deadline), nz(b.estimated_hours), total, nz(b.notes)).run();
+         nz(b.start_date), nz(b.deadline), nz(b.staff_eta_date), nz(b.client_promised_date), nz(b.actual_completion_date),
+         nz(estHours), total, nz(b.notes)).run();
 
   return json({ success: true, order_id: oRes.meta.last_row_id, project_name: b.project_name });
 }
