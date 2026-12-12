@@ -6,9 +6,9 @@ const TABLES = {
   clients: { pk: "client_id", columns: ["client_code","company_name","contact_person","email","phone","address","accountant_email","service_type","client_status","payment_terms_days","client_pays_fee_default","default_fee_mode"] },
   staff: { pk: "staff_id", columns: ["staff_code","full_name","nickname","role","bank_info","avg_hourly_rate_cents","management_fee_rate","management_fee_rate_pct","start_date","end_date","user_role","is_active"] },
   quotations: { pk: "quotation_id", columns: ["quotation_code","client_id","project_name","created_date","valid_until","contract_type","fee_payer","fee_mode","total_amount_cents","unit_price_cents","quantity","notes","status","is_direct"] },
-  orders: { pk: "order_id", columns: ["order_code","quotation_id","client_id","project_name","contract_type","fee_payer","fee_mode","start_date","deadline","estimated_hours","rate_estimated","total_amount_cents","notes","status","staff_eta_date","client_promised_date","actual_completion_date"] },
+  orders: { pk: "order_id", columns: ["order_code","quotation_id","client_id","project_name","contract_type","fee_payer","fee_mode","start_date","deadline","estimated_hours","rate_estimated","total_amount_cents","notes","status","staff_eta_date","client_promised_date"] },
   order_staff_payout: { pk: "id", columns: ["order_id","staff_id","fixed_amount_cents","delivered_date","completed"] },
-  tasks: { pk: "task_id", columns: ["order_id","task_name","staff_id","hours","work_start","work_end","staff_eta_date","client_promised_date","actual_completion_date","client_rate_cents","staff_rate_cents","status","billing_cycle_id"] },
+  tasks: { pk: "task_id", columns: ["order_id","task_name","staff_id","hours","work_start","work_end","staff_eta_date","client_promised_date","client_rate_cents","staff_rate_cents","status","billing_cycle_id"] },
   billing_cycles: { pk: "cycle_id", columns: ["order_id","period_start","period_end","total_client_amount_cents","total_staff_amount_cents","transfer_fee_cents","invoice_id"] },
   invoices: { pk: "invoice_id", columns: ["invoice_code","order_id","client_id","base_amount_cents","transfer_fee_cents","total_amount_cents","rate_actual","status","sent_date","due_date","reminder_sent","paid_date"] },
   payouts: { pk: "payout_id", columns: ["staff_id","order_id","invoice_id","case_type","gross_amount_cents","management_fee_cents","tax_withheld_cents","net_amount_cents","net_amount_vnd","rate_payout","payout_date","status"] }
@@ -46,8 +46,8 @@ const MIGRATIONS = {
   staff: { management_fee_rate_pct: "REAL", start_date: "TEXT", end_date: "TEXT", nickname: "TEXT" },
   quotations: { fee_mode: "TEXT", notes: "TEXT", is_direct: "INTEGER NOT NULL DEFAULT 0", unit_price_cents: "INTEGER", quantity: "REAL" },
   orders: { project_name: "TEXT", fee_mode: "TEXT", total_amount_cents: "INTEGER NOT NULL DEFAULT 0", notes: "TEXT",
-    staff_eta_date: "TEXT", client_promised_date: "TEXT", actual_completion_date: "TEXT" },
-  tasks: { work_start: "TEXT", work_end: "TEXT", staff_eta_date: "TEXT", client_promised_date: "TEXT", actual_completion_date: "TEXT" },
+    staff_eta_date: "TEXT", client_promised_date: "TEXT" },
+  tasks: { work_start: "TEXT", work_end: "TEXT", staff_eta_date: "TEXT", client_promised_date: "TEXT" },
 };
 let schemaReady = null;
 function ensureSchema(env) {
@@ -143,6 +143,7 @@ async function createRecord(request, env, table, cfg) {
   const placeholders = cols.map(() => "?").join(",");
   const res = await env.DB.prepare(`INSERT INTO ${table} (${cols.join(",")}) VALUES (${placeholders})`)
     .bind(...cols.map((c) => body[c])).run();
+  if (table === "tasks" && body.order_id) await syncOrderInvoices(env, body.order_id);
   return json({ id: res.meta.last_row_id, success: true });
 }
 
@@ -161,12 +162,116 @@ async function updateRecord(request, env, table, cfg, url) {
       return json({ error: "To approve a quote, choose Approved in the Status list (this also creates the Job)." }, 400);
     }
   }
+  const before = await env.DB.prepare(`SELECT * FROM ${table} WHERE ${cfg.pk} = ?`).bind(id).first();
+  if (!before) return json({ error: "Không tìm thấy bản ghi" }, 404);
+  if (table === "quotations" && before.status === "approved" && body.contract_type !== undefined && body.contract_type !== before.contract_type) {
+    return json({ error: "This quote has already been approved into a Job — the Contract Type can no longer be changed." }, 400);
+  }
+  if (table === "invoices" && before.status !== "paid") await invoiceEditToOrder(env, before, body);
+
   const cols = cfg.columns.filter((c) => body[c] !== undefined);
-  if (cols.length === 0) return json({ error: "Không có dữ liệu hợp lệ để cập nhật" }, 400);
-  const setClause = cols.map((c) => `${c} = ?`).join(", ");
-  await env.DB.prepare(`UPDATE ${table} SET ${setClause} WHERE ${cfg.pk} = ?`)
-    .bind(...cols.map((c) => body[c]), id).run();
-  return json({ success: true });
+  if (cols.length > 0) {
+    const setClause = cols.map((c) => `${c} = ?`).join(", ");
+    await env.DB.prepare(`UPDATE ${table} SET ${setClause} WHERE ${cfg.pk} = ?`)
+      .bind(...cols.map((c) => body[c]), id).run();
+  } else if (Object.keys(body).length === 0) {
+    return json({ error: "Không có dữ liệu hợp lệ để cập nhật" }, 400);
+  }
+
+  // ---- Liên kết qua lại Báo giá ⇄ Đơn hàng ⇄ Hóa đơn (chỉ hóa đơn CHƯA thanh toán) ----
+  let sync = null;
+  if (table === "quotations") sync = await quoteToOrder(env, before, body);
+  if (table === "orders") sync = await orderToQuote(env, before, body);
+  if (table === "tasks") await syncOrderInvoices(env, before.order_id);
+  if (table === "invoices" && before.order_id) await syncOrderInvoices(env, before.order_id);
+  return json({ success: true, sync });
+}
+
+// ================= LIÊN KẾT BÁO GIÁ ⇄ ĐƠN HÀNG ⇄ HÓA ĐƠN =================
+// Nguyên tắc (giống sổ sách nháp): hóa đơn CHƯA thanh toán luôn tính lại theo Đơn hàng;
+// hóa đơn ĐÃ thanh toán thì đóng băng, không bị thay đổi nữa.
+async function paidInvoiceCount(env, orderId) {
+  return (await env.DB.prepare("SELECT COUNT(*) AS n FROM invoices WHERE order_id = ? AND status = 'paid'").bind(orderId).first()).n;
+}
+// Tính lại số tiền mọi hóa đơn chưa thanh toán của 1 đơn hàng
+async function syncOrderInvoices(env, orderId) {
+  const order = await env.DB.prepare("SELECT * FROM orders WHERE order_id = ?").bind(orderId).first();
+  if (!order) return 0;
+  const { results: invs } = await env.DB.prepare("SELECT * FROM invoices WHERE order_id = ? AND status != 'paid'").bind(orderId).all();
+  const clientPaysFee = feeMode(order) === "client";
+  for (const inv of invs) {
+    let base = inv.base_amount_cents;
+    if (order.contract_type === "fixed") {
+      base = order.total_amount_cents || 0;
+    } else {
+      const cycle = await env.DB.prepare("SELECT cycle_id FROM billing_cycles WHERE invoice_id = ?").bind(inv.invoice_id).first();
+      if (cycle) {
+        const { results: ts } = await env.DB.prepare("SELECT hours, client_rate_cents, staff_rate_cents FROM tasks WHERE billing_cycle_id = ?").bind(cycle.cycle_id).all();
+        base = ts.reduce((s, t) => s + Math.round((t.hours || 0) * (t.client_rate_cents || 0)), 0);
+        const staffTotal = ts.reduce((s, t) => s + Math.round((t.hours || 0) * (t.staff_rate_cents || 0)), 0);
+        await env.DB.prepare("UPDATE billing_cycles SET total_client_amount_cents = ?, total_staff_amount_cents = ?, transfer_fee_cents = ? WHERE cycle_id = ?")
+          .bind(base, staffTotal, clientPaysFee ? Math.round(base * 0.05) : 0, cycle.cycle_id).run();
+      }
+    }
+    const fee = clientPaysFee ? Math.round(base * 0.05) : 0;
+    await env.DB.prepare("UPDATE invoices SET base_amount_cents = ?, transfer_fee_cents = ?, total_amount_cents = ? WHERE invoice_id = ?")
+      .bind(base, fee, base + fee, inv.invoice_id).run();
+  }
+  return invs.length;
+}
+// Đổi đơn giá thu khách: cập nhật các task đang dùng đơn giá cũ (trừ task đã nằm trong hóa đơn đã thanh toán)
+async function updateTaskRates(env, orderId, oldRate, newRate) {
+  if (!oldRate || !newRate || oldRate === newRate) return;
+  await env.DB.prepare(
+    `UPDATE tasks SET client_rate_cents = ? WHERE order_id = ? AND client_rate_cents = ?
+       AND (billing_cycle_id IS NULL OR billing_cycle_id NOT IN
+         (SELECT bc.cycle_id FROM billing_cycles bc JOIN invoices i ON i.invoice_id = bc.invoice_id WHERE i.status = 'paid'))`
+  ).bind(newRate, orderId, oldRate).run();
+}
+// Sửa Báo giá đã duyệt -> cập nhật Đơn hàng + hóa đơn chưa thanh toán (nếu đơn chưa có hóa đơn nào đã thanh toán)
+async function quoteToOrder(env, before, body) {
+  if (before.status !== "approved") return null;
+  const order = await env.DB.prepare("SELECT * FROM orders WHERE quotation_id = ?").bind(before.quotation_id).first();
+  if (!order) return null;
+  if (await paidInvoiceCount(env, order.order_id) > 0) return { job_updated: false, reason: "paid_invoice" };
+  const q = await env.DB.prepare("SELECT * FROM quotations WHERE quotation_id = ?").bind(before.quotation_id).first();
+  await env.DB.prepare(
+    `UPDATE orders SET project_name = ?, fee_mode = ?, total_amount_cents = ?, notes = ?,
+       estimated_hours = CASE WHEN contract_type = 'hourly' THEN ? ELSE estimated_hours END WHERE order_id = ?`
+  ).bind(nz(q.project_name), nz(q.fee_mode), q.total_amount_cents ?? 0, nz(q.notes), nz(q.quantity), order.order_id).run();
+  await updateTaskRates(env, order.order_id, before.unit_price_cents, q.unit_price_cents);
+  const n = await syncOrderInvoices(env, order.order_id);
+  return { job_updated: true, invoices_updated: n };
+}
+// Sửa Đơn hàng -> cập nhật Báo giá gốc (giữ 2 bên khớp nhau) + hóa đơn chưa thanh toán
+async function orderToQuote(env, before, body) {
+  const q = await env.DB.prepare("SELECT * FROM quotations WHERE quotation_id = ?").bind(before.quotation_id).first();
+  if (q) {
+    const map = { project_name: "project_name", fee_mode: "fee_mode", total_amount_cents: "total_amount_cents", notes: "notes",
+                  unit_price_cents: "unit_price_cents", quantity: "quantity" };
+    const sets = Object.keys(map).filter((k) => body[k] !== undefined);
+    if (sets.length) {
+      await env.DB.prepare(`UPDATE quotations SET ${sets.map((k) => map[k] + " = ?").join(", ")} WHERE quotation_id = ?`)
+        .bind(...sets.map((k) => body[k]), q.quotation_id).run();
+    }
+    if (before.contract_type === "hourly" && body.quantity !== undefined) {
+      await env.DB.prepare("UPDATE orders SET estimated_hours = ? WHERE order_id = ?").bind(nz(body.quantity), before.order_id).run();
+    }
+    if (body.unit_price_cents !== undefined) await updateTaskRates(env, before.order_id, q.unit_price_cents, body.unit_price_cents);
+  }
+  const n = await syncOrderInvoices(env, before.order_id);
+  return { invoices_updated: n };
+}
+// Sửa Tạm tính trên hóa đơn CHƯA thanh toán của đơn Trọn gói -> thành Giá trị của Đơn hàng (và Báo giá).
+// Đơn Theo giờ: số tiền luôn tính từ task, nên bỏ qua số nhập tay. Phí 5% luôn tự tính theo Đơn hàng.
+async function invoiceEditToOrder(env, inv, body) {
+  const order = inv.order_id ? await env.DB.prepare("SELECT * FROM orders WHERE order_id = ?").bind(inv.order_id).first() : null;
+  if (order && order.contract_type === "fixed" && body.base_amount_cents !== undefined && body.base_amount_cents !== order.total_amount_cents) {
+    await env.DB.prepare("UPDATE orders SET total_amount_cents = ? WHERE order_id = ?").bind(body.base_amount_cents, order.order_id).run();
+    await env.DB.prepare("UPDATE quotations SET total_amount_cents = ?, unit_price_cents = ?, quantity = 1 WHERE quotation_id = ?")
+      .bind(body.base_amount_cents, body.base_amount_cents, order.quotation_id).run();
+  }
+  if (order) { delete body.base_amount_cents; delete body.transfer_fee_cents; delete body.total_amount_cents; }
 }
 
 // Kiểm tra trước khi xóa: chỉ cho xóa khi bản ghi KHÔNG còn liên kết với dữ liệu khác
@@ -247,10 +352,10 @@ async function createJobDirect(request, env) {
 
   const oRes = await env.DB.prepare(
     `INSERT INTO orders (order_code, quotation_id, client_id, project_name, contract_type, fee_mode, start_date, deadline,
-       staff_eta_date, client_promised_date, actual_completion_date, estimated_hours, rate_estimated, total_amount_cents, notes, status)
-     VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, date('now')), ?, ?, ?, ?, ?, 1, ?, ?, 'in_progress')`
+       staff_eta_date, client_promised_date, estimated_hours, rate_estimated, total_amount_cents, notes, status)
+     VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, date('now')), ?, ?, ?, ?, 1, ?, ?, 'in_progress')`
   ).bind(genCode("JOB"), qRes.meta.last_row_id, b.client_id, b.project_name, b.contract_type, feeModeVal,
-         nz(b.start_date), nz(b.deadline), nz(b.staff_eta_date), nz(b.client_promised_date), nz(b.actual_completion_date),
+         nz(b.start_date), nz(b.deadline), nz(b.staff_eta_date), nz(b.client_promised_date),
          nz(estHours), total, nz(b.notes)).run();
 
   return json({ success: true, order_id: oRes.meta.last_row_id, project_name: b.project_name });
@@ -354,7 +459,7 @@ async function getInvoiceDetail(request, env, url) {
       }));
     }
   } else if (order) {
-    lineItems = [{ task_name: "Trọn gói dự án: " + (order.project_name || ""), staff_name: "", hours: null, rate_cents: null, amount_cents: invoice.base_amount_cents }];
+    lineItems = [{ task_name: "Lump sum — full project scope", staff_name: "", hours: null, rate_cents: null, amount_cents: invoice.base_amount_cents }];
   }
 
   return json({
